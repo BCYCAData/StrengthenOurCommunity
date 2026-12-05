@@ -20,13 +20,15 @@ insert into auth.users(id,email,email_confirmed_at,created_at,raw_app_meta_data,
 insert into public.profile(id,first_name,family_name,property_address_street) select id,'First','Family','123 Test Lane' from auth.users where raw_app_meta_data->>'tester' is null;
 select pg_temp.assert(not has_function_privilege('anon','public.backpack_admin(text,jsonb)','execute'),'anonymous cannot execute coordinator RPC');
 select pg_temp.assert(not has_schema_privilege('authenticated','backpack','usage'),'private schema stays private');
-select pg_temp.assert(not has_table_privilege('authenticated','backpack.coordinators','insert'),'cannot self-promote');
+select pg_temp.assert(not has_table_privilege('authenticated','app_private.user_roles','insert'),'cannot self-promote');
 select pg_temp.assert(not has_table_privilege('authenticated','backpack.coordinator_audit','update'),'cannot rewrite audit');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
 select pg_temp.expect_error('42501','snapshot');
 -- Editable user metadata is not an authorization source.
 select pg_temp.assert((select count(*)=0 from backpack.coordinator_audit),'denied access makes no administration changes');
-insert into backpack.coordinators(user_id,note) values('00000000-0000-0000-0000-000000000090','Synthetic bootstrap');
+insert into app_private.user_roles(user_id,role,note) values
+ ('00000000-0000-0000-0000-000000000090','administrator','Synthetic bootstrap'),
+ ('00000000-0000-0000-0000-000000000090','backpack_coordinator','Synthetic bootstrap');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000090',false);
 set role authenticated;
 select public.backpack_admin('snapshot');
@@ -155,7 +157,7 @@ select pg_temp.expect_error('22023','household_details','{"household_id":"000000
 select pg_temp.expect_error('22023','list_awards','{"limit":101}');
 select pg_temp.assert((select count(*) from backpack.coordinator_audit)=(select (value#>>'{}')::integer from state where key='audit_before_reads'),'UI reads create no audit or mutation side effects');
 -- Revocation applies immediately, even with an existing signed-in session.
-update backpack.coordinators set active=false;
+update app_private.user_roles set active=false where role='backpack_coordinator';
 select pg_temp.expect_error('42501','snapshot');
 select pg_temp.expect_error('42501','list_awards');
 select pg_temp.expect_error('42501','household_details',jsonb_build_object('household_id',(select value from state where key='target')));

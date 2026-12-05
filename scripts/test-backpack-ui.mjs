@@ -36,10 +36,13 @@ async function main() {
 			`import FormFixture from '/@fs/${join(
 				root,
 				'tests/fixtures/CommitteeForm.svelte'
+			)}';import Removed from '/@fs/${join(
+				root,
+				'src/routes/auth/removed/index.svelte'
 			)}';import App from '/@fs/${join(
 				root,
 				'src/components/backpack/BackpackCoordinator.svelte'
-			)}';\nconst state=new URLSearchParams(location.search).get('access')||'ready';if(new URLSearchParams(location.search).has('forms'))new FormFixture({target:document.querySelector('#app')});else new App({target:document.querySelector('#app'),props:{initialSnapshot:state==='ready'?${JSON.stringify(
+			)}';\nconst state=new URLSearchParams(location.search).get('access')||'ready';if(new URLSearchParams(location.search).has('removed'))new Removed({target:document.querySelector('#app'),props:{adminEmail:'bcycasecretary@gmail.com'}});else if(new URLSearchParams(location.search).has('forms'))new FormFixture({target:document.querySelector('#app')});else new App({target:document.querySelector('#app'),props:{initialSnapshot:state==='ready'?${JSON.stringify(
 				initial
 			)}:null,accessState:state,workerEnabled:false}});`
 		);
@@ -299,6 +302,21 @@ async function main() {
 		assert.equal(await page.getByLabel('Underlying form step').innerText(), '12');
 		assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 		await page.screenshot({ path: '/tmp/backpack-committee-forms-mobile.png', fullPage: true });
+		await page.goto(`${origin}/?removed=1`, { waitUntil: 'networkidle' });
+		await page
+			.getByRole('heading', { name: 'This account has been removed from the project', level: 1 })
+			.waitFor();
+		const contact = page.getByRole('link', { name: 'bcycasecretary@gmail.com' });
+		assert.equal(await contact.getAttribute('href'), 'mailto:bcycasecretary@gmail.com');
+		await contact.focus();
+		await page.keyboard.press('Tab');
+		assert(
+			await page
+				.getByRole('link', { name: 'Return to sign in' })
+				.evaluate((element) => element === document.activeElement)
+		);
+		assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+		await page.screenshot({ path: '/tmp/project-removal-mobile.png', fullPage: true });
 		assert.deepEqual(errors, []);
 		assert(backend.calls.every((c) => !['enable_email', 'activate'].includes(c.action)));
 		console.log(

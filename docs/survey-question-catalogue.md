@@ -62,7 +62,12 @@ the cutoff/Q36a/Q5a confirmation entries and records them as adopted requirement
 It preserves historical migration seeds and the policy’s activation/approval flags.
 The frozen v2 catalogue’s original `status` label describes its creation-time draft;
 current adoption is recorded in `config/backpack-committee-policy.json` and private
-`backpack.policy_review_requests.adopted_requirements`. Remaining gates concern
-historical award classification, the malformed source date and email settings.
-They must be resolved before operational approval; these are separate from the
-adopted question rules.
+`backpack.policy_review_requests.adopted_requirements`. The 25 November clarification resolves award classification and the malformed
+source date, and the 5 December decision resolves the six unmarked rows. The
+remaining gate is email settings, which must be resolved before operational
+approval; it is separate from the adopted question rules.
+
+The survey and profile pages mark each required (core) question with a visible
+“Core question” label (`src/components/form/CoreQuestionBadge.svelte`). The
+questions stay optional. Keep the marked questions in sync with
+`required_question_ids` when the policy changes.

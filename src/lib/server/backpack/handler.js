@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { dispatchBackpackEmail } from './dispatch.js';
 
-export function createDispatchHandler({ env, createClient, fetchEmail = fetch }) {
+export function createDispatchHandler({ env, supabaseUrl, createClient, fetchEmail = fetch }) {
 	return async function POST({ request }) {
 		const secret = env.BACKPACK_WORKER_SECRET;
 		const received = request.headers.get('authorization') || '';
@@ -16,7 +16,7 @@ export function createDispatchHandler({ env, createClient, fetchEmail = fetch })
 		if (env.BACKPACK_EMAIL_WORKER_ENABLED !== 'true') {
 			return { status: 200, body: { status: 'disabled' } };
 		}
-		const url = env.SUPABASE_URL;
+		const url = supabaseUrl;
 		const key = env.SUPABASE_SERVICE_ROLE_KEY;
 		const resendKey = env.RESEND_API_KEY;
 		if (!url || !key || !resendKey)

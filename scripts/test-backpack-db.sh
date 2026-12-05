@@ -53,3 +53,22 @@ for migration in supabase/migrations/*.sql; do
   docker exec -i "$backpack_container" psql -X -U postgres -d backpack_committee_test -v ON_ERROR_STOP=1 -q < "$migration"
 done
 docker exec -i "$backpack_container" psql -X -U postgres -d backpack_committee_test -v ON_ERROR_STOP=1 -q < supabase/tests/committee.sql
+
+# Upgrade test: migrate old coordinator rows before exercising the new role model.
+docker exec "$backpack_container" createdb -U postgres project_roles_test
+node scripts/backpack-test-fixture.mjs --reuse-roles | docker exec -i "$backpack_container" psql -X -U postgres -d project_roles_test -v ON_ERROR_STOP=1 -q
+for migration in supabase/migrations/*.sql; do
+  if [[ "$migration" != *20261125010000_project_roles.sql ]]; then
+    docker exec -i "$backpack_container" psql -X -U postgres -d project_roles_test -v ON_ERROR_STOP=1 -q < "$migration"
+  fi
+done
+docker exec -i "$backpack_container" psql -X -U postgres -d project_roles_test -v ON_ERROR_STOP=1 -q <<'SQL'
+insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values
+ ('00000000-0000-0000-0000-000000000090','active-role@example.test',now(),'{"bcycadata":"admin"}'),
+ ('00000000-0000-0000-0000-000000000091','inactive-role@example.test',now(),'{}');
+insert into backpack.coordinators(user_id,active,added_at,note) values
+ ('00000000-0000-0000-0000-000000000090',true,'2026-01-01','Existing active appointment'),
+ ('00000000-0000-0000-0000-000000000091',false,'2026-01-02','Existing revoked appointment');
+SQL
+docker exec -i "$backpack_container" psql -X -U postgres -d project_roles_test -v ON_ERROR_STOP=1 -q < supabase/migrations/20261125010000_project_roles.sql
+docker exec -i "$backpack_container" psql -X -U postgres -d project_roles_test -v ON_ERROR_STOP=1 -q < supabase/tests/project_roles.sql

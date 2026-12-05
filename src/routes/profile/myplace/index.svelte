@@ -1,5 +1,7 @@
 <script>
 	import PropertyAccess from '$components/form/PropertyAccess.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { yesNoOptions, residencyOptions, accessOptions } from '$lib/profileOptions';
 
@@ -42,10 +44,13 @@
 	action="/profile/myplace"
 	method="POST"
 >
+	<CoreQuestionsNote />
 	<!-- Property address -->
 	<div class="flex flex-row mx-2">
 		<div class="flex flex-col basis-full mx-2">
-			<label class="text-lg font-bold mb-1" for="property_address_street">Property address</label>
+			<label class="text-lg font-bold mb-1" for="property_address_street">
+				Property address<CoreQuestionBadge />
+			</label>
 			<input
 				type="text"
 				name="property_address_street"
@@ -171,7 +176,7 @@
 	<!-- sign_posted -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label class="mt-1 text-lg font-bold mb-1" for="sign_posted_list">
-			Is your property well sign posted and numbered clearly from the road?
+			Is your property well sign posted and numbered clearly from the road?<CoreQuestionBadge />
 		</label>
 		<div class="flex flex-row rounded-lg bg-orange-50 p-1">
 			{#each yesNoOptions as { value, lable }}
@@ -189,7 +194,7 @@
 		<label class="text-lg font-bold mb-1" for="truck_access_list">
 			Is there easy truck access to the buildings,
 			<br />
-			boundaries and paddocks?
+			boundaries and paddocks?<CoreQuestionBadge />
 		</label>
 		<div class="flex flex-col rounded-lg bg-orange-50 p-1">
 			{#each accessOptions as { value, lable }}
@@ -238,7 +243,7 @@
 	<!--Occupants -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label class="mt-1 text-lg font-bold mb-1" for="residents_profile">
-			How many people usually live here?
+			How many people usually live here?<CoreQuestionBadge />
 		</label>
 		<div class="flex flex-row  rounded-lg bg-orange-50 p-1 mx-2" name="residents_profile">
 			<NumberInput
@@ -275,7 +280,7 @@
 	<!-- vulnerable_residents -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label class="mt-1 text-lg font-bold mb-1" for="vulnerable_residents_list">
-			Do you consider any person on the property to be vulnerable?
+			Do you consider any person on the property to be vulnerable?<CoreQuestionBadge />
 		</label>
 		<div class="flex flex-row rounded-lg bg-orange-50 p-1 mx-2">
 			{#each yesNoOptions as { value, lable }}

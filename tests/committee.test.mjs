@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 import { accessAnswers, assetAnswers } from '../src/lib/committeeAnswers.js';
 import {
 	parseCommitteeSheet,
+	clarifyCommitteeSheet,
 	committeeDate,
 	reviewedCommitteeAction
 } from '../src/lib/committeeImport.js';
 import { createParticipantStatusHandlers } from '../src/lib/server/backpack/status.js';
 import { validateCoordinatorAction } from '../src/lib/server/backpack/coordinator.js';
 import { dispatchBatch } from '../scripts/dispatch-backpack-batch.mjs';
+import { createProjectAccessGuard } from '../src/lib/server/projectAccess.js';
 
 const uuid = '00000000-0000-0000-0000-000000000001';
 const csv = (rows) =>
@@ -49,10 +51,136 @@ test('committee mapping has an exact required/excluded partition and preserves h
 		readFileSync('config/policies/2026-11-committee-v2.initial.json')
 	);
 	assert.deepEqual(policy.adopted_requirements, initialPolicy.pending_confirmations.slice(0, 3));
-	assert.deepEqual(policy.pending_confirmations, initialPolicy.pending_confirmations.slice(3));
-	assert.equal(policy.pending_confirmations.length, 3);
+	const unmarked = 'Significance of the six unmarked spreadsheet rows.';
+	assert.deepEqual(
+		policy.resolved_rollout_decisions.map((item) => item.confirmation),
+		initialPolicy.pending_confirmations.slice(3, 5).concat(unmarked)
+	);
+	assert.deepEqual(policy.added_data_reviews, [{ review: unmarked, added_on: '2026-11-25' }]);
+	assert.deepEqual(policy.unresolved_data_reviews, []);
+	assert.deepEqual(policy.pending_confirmations, initialPolicy.pending_confirmations.slice(5));
+	assert.deepEqual(policy.pending_confirmations, [
+		'Final sender/reply-to/BCC addresses and email wording.'
+	]);
 	assert(policy.required_question_ids.includes('Q36a'));
 	assert(policy.excluded_question_ids.includes('Q5a'));
+});
+test('confirmed spreadsheet rules classify backpacks, removals and unmarked rows, and correct only the identified source date', () => {
+	const parsed = parseCommitteeSheet(
+		csv([
+			['', 'y', '30/9/2025', 'old@example.test'],
+			['', 'Y', '1/10/2025', 'new@example.test'],
+			['y', '', '', 'remove@example.test'],
+			['', '', '', 'unknown@example.test'],
+			['', 'y', '26/1123', 'bad@example.test']
+		])
+	);
+	const rules = {
+		...JSON.parse(readFileSync('config/committee-reconciliation-rules.json')),
+		source_sha256: 'a'.repeat(64),
+		date_corrections: [
+			{ source_row: 6, from: '26/1123', to: '26/11/2023', note: 'Confirmed by user' }
+		]
+	};
+	const result = clarifyCommitteeSheet(parsed, rules, rules.source_sha256);
+	assert.equal(result.rows[0].suggested_decision, 'starter_kit');
+	assert.equal(result.rows[1].suggested_decision, 'backpack');
+	assert.equal(result.rows[2].suggested_decision, 'exclude');
+	assert.equal(result.rows[3].suggested_decision, 'none');
+	assert.equal(result.rows[3].classification, 'no_previous_award');
+	assert(
+		result.rows[3].clarifications[0].includes('neither an Emergency Starter Kit nor a backpack')
+	);
+	assert.equal(result.summary.no_previous_award, 1);
+	assert.equal(result.summary.unknown, 0);
+	assert.throws(
+		() =>
+			reviewedCommitteeAction(
+				{ ...result.rows[3], user_id: uuid, decision: result.rows[3].suggested_decision },
+				rules.source_sha256,
+				'Unmarked row'
+			),
+		/explicit reviewed/,
+		'an unmarked row produces no database action'
+	);
+	const undecided = clarifyCommitteeSheet(
+		parsed,
+		{ ...rules, unmarked_rows: 'unresolved' },
+		rules.source_sha256
+	);
+	assert.equal(undecided.rows[3].classification, 'unknown');
+	assert.equal(undecided.rows[3].suggested_decision, 'pending');
+	assert.equal(result.rows[4].awarded_on, '2023-11-26');
+	assert.equal(result.rows[4].source_date, '26/1123');
+	assert.equal(result.rows[4].raw_source['Kit date'], '26/1123');
+	assert(result.rows[4].clarifications[0].includes('Confirmed by user'));
+	assert.equal(result.summary.pre_cutoff_awards, 2);
+	assert.equal(result.summary.invalid_rows, 0);
+	assert(result.rows.every((r) => r.decision === 'pending' && r.user_id === null));
+	const unmatched = clarifyCommitteeSheet(parsed, rules, 'b'.repeat(64));
+	assert.equal(unmatched.clarifications_applied, false);
+	assert.equal(unmatched.rows[4].awarded_on, null);
+	assert.equal(parsed.rows[4].errors.length, 1, 'original parser evidence is unchanged');
+});
+
+test('removed-project access is checked for existing sessions and API writes, with own-JWT lookup and safe errors', async () => {
+	let removed = true,
+		broken = false,
+		calls = 0,
+		resolves = 0;
+	const guard = createProjectAccessGuard({
+		adminEmail: 'admin@example.test',
+		getClient: (token) => {
+			assert.equal(token, 'own-token');
+			return {
+				rpc: async (...args) => {
+					calls++;
+					assert.deepEqual(args, ['project_is_removed']);
+					return broken ? { error: 'private database details' } : { data: removed };
+				}
+			};
+		}
+	});
+	const request = async (path, method = 'GET', user = true) =>
+		guard({
+			event: {
+				url: new URL('https://example.test' + path),
+				request: new Request('https://example.test' + path, { method }),
+				locals: user ? { user: { id: uuid }, accessToken: 'own-token' } : {}
+			},
+			resolve: async () => {
+				resolves++;
+				return new Response('Allowed');
+			}
+		});
+	assert.equal((await request('/profile')).headers.get('Location'), '/auth/removed');
+	const api = await request('/api/backpack/admin', 'POST');
+	assert.equal(api.status, 403);
+	assert.equal((await api.json()).admin_email, 'admin@example.test');
+	assert.equal(resolves, 0);
+	for (const path of [
+		'/api/auth/logout',
+		'/api/auth/callback',
+		'/auth/removed',
+		'/policies/privacy'
+	])
+		assert.equal((await request(path)).status, 200);
+	assert.equal(calls, 2, 'logout, notice, public pages and callback are not trapped');
+	assert.equal(
+		(await request('/profile', 'GET', false)).status,
+		200,
+		'normal unauthenticated handler still decides access'
+	);
+	removed = false;
+	assert.equal(
+		(await request('/survey', 'POST')).status,
+		200,
+		'restored participation is effective immediately'
+	);
+	broken = true;
+	const failure = await request('/profile');
+	assert.equal(failure.status, 503);
+	assert(!(await failure.text()).includes('private database'));
 });
 test('new form answers distinguish missing and No, clear inapplicable restrictions and reject unknown options', () => {
 	assert.deepEqual(assetAnswers(new FormData()), { has_other_critical_assets: null });

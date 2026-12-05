@@ -1,5 +1,5 @@
 <script>
-	import { page } from '$app/stores';
+	import { page, session } from '$app/stores';
 	import Icon from '@iconify/svelte';
 	import Breadcrumbs from '$components/Breadcrumbs.svelte';
 
@@ -30,12 +30,14 @@
 				class="flex flex-row justify-around mx-0 px-2 sm:flex-1 sm:flex-nowrap sm:flex-col list-none"
 				id="mainMenu"
 			>
-				<li class="sm:mt-2 hover:bg-orange-300 rounded items-center">
-					<a class="flex items-center p-2" href="/admin/backpacks">
-						<Icon icon="carbon:delivery" />
-						<span class="ml-2">Backpack programme</span>
-					</a>
-				</li>
+				{#if $session?.projectRoles?.backpack_coordinator}
+					<li class="sm:mt-2 hover:bg-orange-300 rounded items-center">
+						<a class="flex items-center p-2" href="/admin/backpacks">
+							<Icon icon="carbon:delivery" />
+							<span class="ml-2">Backpack programme</span>
+						</a>
+					</li>
+				{/if}
 				<li class="sm:mt-2 hover:bg-orange-300 rounded items-center">
 					<div class="flex flex-row items-center justify-start">
 						<a class="flex items-center" href="/admin/reports">

@@ -1,9 +1,13 @@
 <script>
 	import { residencyOptions, yesNoOptions } from '$lib/profileOptions';
 	import NumberInput from '$components/form/inputs/NumberInput.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	export let surveyData;
 </script>
+
+<CoreQuestionsNote />
 
 <h3 class="text-base sm:text-lg">Are you:</h3>
 <div class="p-2 flex justify-start rounded-lg bg-orange-300">
@@ -22,8 +26,8 @@
 	</ul>
 </div>
 
-<h3 class="text-base sm:text-lg">
-	Please record the number of people who usually live at this property:
+<h3 class="text-base sm:text-lg font-bold">
+	Please record the number of people who usually live at this property:<CoreQuestionBadge />
 </h3>
 <div class="p-2 rounded-lg bg-orange-300">
 	<ul class="flex pl-0 my-0 justify-start list-none sm:text-lg">
@@ -58,7 +62,9 @@
 	</ul>
 </div>
 <div>
-	<h3 class="text-base sm:text-lg">Do you consider any person on the property to be vulnerable?</h3>
+	<h3 class="text-base sm:text-lg font-bold">
+		Do you consider any person on the property to be vulnerable?<CoreQuestionBadge />
+	</h3>
 	<div class="p-2 flex justify-start rounded-lg bg-orange-300">
 		{#each yesNoOptions as { value, lable }}
 			<li class="list-none sm:text-lg pr-3">

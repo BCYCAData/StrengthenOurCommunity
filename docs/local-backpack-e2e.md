@@ -30,6 +30,12 @@ It then exercises the real HTTP routes, Auth service and database:
 6. A historical kit recipient qualifying through an actual Auth sign-in, followed
    by a token refresh that creates no new review or duplicate notification.
 
+Role checks also verify server-provided navbar visibility and direct access to
+administrator/coordinator pages and the coordinator API. Editable admin metadata
+grants nothing; administrator-only accounts cannot coordinate backpacks, and
+revocation blocks an existing token on its next request. The synthetic coordinator
+receives both roles in `app_private.user_roles` during setup.
+
 The test deliberately removes private settings from the app child's inherited
 environment and supplies them through that child's `.env.local`. This checks that
 the worker and form-submission hooks use SvelteKit's private environment loader.
@@ -76,3 +82,10 @@ legacy asset text/retired answers, checks own-only status and shared-household
 qualification, and dismisses congratulations without an email timestamp. The
 readiness probe reaches an API route before SSR to cover cold-start Auth setup.
 No actual committee CSV or real email provider is used.
+
+The removed-project phase uses a synthetic participant and verifies both new
+sign-in and an existing browser session are redirected, application API writes
+return 403 with the administrator address, direct profile data-API reads expose
+no removed profile, and the notice includes its mailto link. It checks the account
+and profile are preserved, no provider request is added, and reviewed restoration
+allows sign-in again. This phase runs only in the disposable stack.

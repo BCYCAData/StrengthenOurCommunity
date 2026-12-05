@@ -1,4 +1,4 @@
-export function createCoordinatorPageLoader({ env, getClient }) {
+export function createCoordinatorPageLoader({ env, getClient, adminEmail = '' }) {
 	return async function GET({ locals, request }) {
 		const headers = { 'Cache-Control': 'private, no-store' };
 		if (!locals?.user?.id)
@@ -6,7 +6,7 @@ export function createCoordinatorPageLoader({ env, getClient }) {
 		const unavailable = (accessState) => ({
 			status: 200,
 			headers,
-			body: { accessState, initialSnapshot: null, workerEnabled: false }
+			body: { accessState, initialSnapshot: null, workerEnabled: false, adminEmail }
 		});
 		if (env.BACKPACK_ADMIN_ENABLED !== 'true') return unavailable('disabled');
 		try {
@@ -21,6 +21,7 @@ export function createCoordinatorPageLoader({ env, getClient }) {
 				status: 200,
 				headers,
 				body: {
+					adminEmail,
 					accessState: 'ready',
 					initialSnapshot: data,
 					workerEnabled: env.BACKPACK_EMAIL_WORKER_ENABLED === 'true'

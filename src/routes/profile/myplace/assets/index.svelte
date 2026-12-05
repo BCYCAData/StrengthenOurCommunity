@@ -5,6 +5,7 @@
 	import NumberInput from '$components/form/inputs/NumberInput.svelte';
 	import Modal from '$components/Modal.svelte';
 	import SaveProfilePrompt from '$components/form/SaveProfilePrompt.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	let unsaved = false;
 	let modalVisible = false;
@@ -33,6 +34,7 @@
 	action="/profile/myplace/assets"
 	method="POST"
 >
+	<CoreQuestionsNote />
 	<!-- number_dog number_cats number_birds number_other_pets -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label class="mt-1 text-lg font-bold mb-1" for="animals_profile">

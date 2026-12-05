@@ -177,7 +177,9 @@ async function main() {
 		await sql(`
 		 delete from backpack.policy_review_requests;
 		 delete from backpack.policies where catalogue_version='2026-11-committee-v2';
-		 insert into backpack.coordinators(user_id,note) values('${users.coordinator}','LOCAL E2E TEST ONLY');
+		 insert into app_private.user_roles(user_id,role,note) values
+		 ('${users.coordinator}','administrator','LOCAL E2E TEST ONLY'),
+		 ('${users.coordinator}','backpack_coordinator','LOCAL E2E TEST ONLY');
 		 update auth.users set created_at='1999-01-01',raw_app_meta_data=raw_app_meta_data || '{"kit_date":"1999-02-01"}' where id='${users.kit}';
 		 insert into backpack.catalogues(version,definition)
 		 select 'LOCAL-E2E-TEST-ONLY',definition || '{"version":"LOCAL-E2E-TEST-ONLY","status":"local_test_only"}' from backpack.catalogues where version='2026-11-proposed-v1';
@@ -219,7 +221,7 @@ async function main() {
 		const appPort = await listen(probe);
 		await new Promise((resolve) => probe.close(resolve));
 		const origin = `http://127.0.0.1:${appPort}`;
-		for (const name of ['src', 'static', 'node_modules'])
+		for (const name of ['src', 'static', 'node_modules', 'config'])
 			await symlink(join(root, name), join(workdir, name), 'dir');
 		await writeFile(
 			join(workdir, 'package.json'),
@@ -235,7 +237,6 @@ async function main() {
 				BACKPACK_PARTICIPANT_STATUS_ENABLED: 'true',
 				BACKPACK_ASSESSMENT_ENABLED: 'true',
 				BACKPACK_EMAIL_WORKER_ENABLED: 'true',
-				SUPABASE_URL: api,
 				SUPABASE_SERVICE_ROLE_KEY: config.SERVICE_ROLE_KEY,
 				RESEND_API_KEY: providerKey,
 				BACKPACK_WORKER_SECRET: workerSecret
@@ -259,9 +260,9 @@ async function main() {
 		 transform(code,id){
 		 if(id.endsWith('/src/lib/server/backpack/coordinator.js'))return code.replace('if (error) {', 'if (error) { console.error("E2E RPC error",JSON.stringify(error));').replace('} catch {','} catch (error) { console.error("E2E RPC exception",error);');
 		 if(!id.endsWith('/src/routes/api/backpack/dispatch.js'))return;
-		 const original='createDispatchHandler({ env, createClient })';
+		 const original='createDispatchHandler({ env, supabaseUrl, createClient })';
 		 if(!code.includes(original))throw new Error('E2E worker injection needs updating');
-		 return 'import {fakeFetch} from "virtual:backpack-e2e-provider";\\n'+code.replace(original,'createDispatchHandler({ env, createClient, fetchEmail: fakeFetch })');},
+		 return 'import {fakeFetch} from "virtual:backpack-e2e-provider";\\n'+code.replace(original,'createDispatchHandler({ env, supabaseUrl, createClient, fetchEmail: fakeFetch })');},
 		 resolveId(id){if(id==='virtual:backpack-e2e-provider')return '\\0'+id;},
 		 load(id){if(id==='\\0virtual:backpack-e2e-provider')return ${JSON.stringify(
 				`export async function fakeFetch(url,init){if(url!=='https://api.resend.com/emails')throw new Error('Unexpected provider URL');return fetch('http://127.0.0.1:${capturePort}',init);}`
@@ -315,6 +316,13 @@ async function main() {
 			return cookie;
 		};
 		const coordinator = await login('coordinator');
+		const coordinatorPage = await fetch(`${origin}/admin/backpacks`, {
+			headers: { Cookie: coordinator }
+		});
+		assert.equal(coordinatorPage.status, 200);
+		const coordinatorHTML = await coordinatorPage.text();
+		assert(coordinatorHTML.includes('href="/admin/backpacks"'));
+		assert(coordinatorHTML.includes('href="/admin"'));
 		const admin = async function (action, args = {}) {
 			const response = await fetch(`${origin}/api/backpack/admin`, {
 				method: 'POST',
@@ -363,6 +371,45 @@ async function main() {
 		await sql('update backpack.policies set email_enabled=true;');
 		check('Synthetic baseline and coordinator review create no email history');
 		const alice = await login('alice');
+		// Editable metadata must not grant navigation or direct route access.
+		await sql(
+			`update auth.users set raw_user_meta_data=raw_user_meta_data || '{"bcycadata":"admin"}' where id='${users.alice}';`
+		);
+		const participantHTML = await (
+			await fetch(`${origin}/profile`, { headers: { Cookie: alice } })
+		).text();
+		assert(!participantHTML.includes('href="/admin"'));
+		assert(!participantHTML.includes('href="/admin/backpacks"'));
+		for (const path of ['/admin', '/admin/reports', '/admin/backpacks']) {
+			assert.equal((await fetch(`${origin}${path}`, { headers: { Cookie: alice } })).status, 403);
+		}
+		assert.equal(
+			(
+				await fetch(`${origin}/api/backpack/admin`, {
+					method: 'POST',
+					headers: { Cookie: alice, Origin: origin, 'Content-Type': 'application/json' },
+					body: JSON.stringify({ action: 'snapshot' })
+				})
+			).status,
+			403
+		);
+		await sql(
+			`insert into app_private.user_roles(user_id,role,note) values('${users.alice}','administrator','LOCAL E2E ADMIN ONLY');`
+		);
+		const adminOnlyPage = await fetch(`${origin}/admin`, { headers: { Cookie: alice } });
+		assert.equal(adminOnlyPage.status, 200);
+		const adminOnlyHTML = await adminOnlyPage.text();
+		assert(adminOnlyHTML.includes('href="/admin"'));
+		assert(!adminOnlyHTML.includes('href="/admin/backpacks"'));
+		assert.equal(
+			(await fetch(`${origin}/admin/backpacks`, { headers: { Cookie: alice } })).status,
+			403
+		);
+		await sql(`update app_private.user_roles set active=false where user_id='${users.alice}';`);
+		assert.equal((await fetch(`${origin}/admin`, { headers: { Cookie: alice } })).status, 403);
+		check(
+			'Server role session controls navbar and direct routes; metadata cannot promote users, admin alone cannot coordinate, and revocation applies to the same token'
+		);
 		const bob = await login('bob');
 		await login('baseline');
 		assert.equal(await scalar('select count(*) from backpack.notifications;'), '0');
@@ -601,6 +648,76 @@ async function main() {
 		assert.equal(await scalar('select count(*) from backpack.processing_errors;'), '0');
 		check(
 			'Committee survey saves gates/No/zero/EV, preserves retired answers, exposes safe participant status and keeps notice dismissal separate from emails'
+		);
+		// Removal is reversible project state, not Auth deletion or fabricated award history.
+		await sql('update backpack.policies set email_enabled=false;');
+		const originalProfile = await scalar(
+			`select to_jsonb(p)::text from public.profile p where id='${users.alice}';`
+		);
+		const originalAccounts = await scalar('select count(*) from auth.users;');
+		await admin('set_account_exclusion', {
+			user_id: users.alice,
+			reference: 'e2e-reviewed-removal',
+			excluded: true,
+			note: 'Synthetic confirmed removal; retain account and answers'
+		});
+		const denied = await fetch(`${origin}/profile`, {
+			redirect: 'manual',
+			headers: { Cookie: alice }
+		});
+		assert.equal(denied.status, 303);
+		assert.equal(denied.headers.get('location'), '/auth/removed');
+		const deniedWrite = await fetch(`${origin}/profile/myplace`, {
+			method: 'POST',
+			headers: { Cookie: alice, Origin: origin, Accept: 'application/json' },
+			body: new URLSearchParams({ property_address_street: 'Must not be saved' })
+		});
+		assert.equal(deniedWrite.status, 403);
+		assert.equal((await deniedWrite.json()).admin_email, 'bcycasecretary@gmail.com');
+		assert.equal(
+			(await fetch(`${origin}/api/backpack/status`, { headers: { Cookie: alice } })).status,
+			403
+		);
+		const token = decodeURIComponent(
+			alice
+				.split('; ')
+				.find((value) => value.startsWith('sb-access-token='))
+				.split('=')
+				.slice(1)
+				.join('=')
+		);
+		assert.equal(await apiRequest('/rest/v1/rpc/project_is_removed', {}, token), true);
+		assert.deepEqual(
+			await apiRequest(`/rest/v1/profile?id=eq.${users.alice}&select=id`, undefined, token, 'GET'),
+			[]
+		);
+		const removedLogin = await fetch(`${origin}/auth/signin`, {
+			method: 'POST',
+			redirect: 'manual',
+			body: new URLSearchParams({ email: 'alice@backpack-e2e.test', password: testPassword })
+		});
+		assert.equal(removedLogin.status, 303);
+		assert.equal(removedLogin.headers.get('location'), '/auth/removed');
+		assert(!removedLogin.headers.getSetCookie().some((cookie) => cookie.includes('access-token=')));
+		const removalPage = await fetch(`${origin}/auth/removed`);
+		assert.equal(removalPage.status, 200);
+		assert((await removalPage.text()).includes('mailto:bcycasecretary@gmail.com'));
+		assert.equal(
+			await scalar(`select to_jsonb(p)::text from public.profile p where id='${users.alice}';`),
+			originalProfile
+		);
+		assert.equal(await scalar('select count(*) from auth.users;'), originalAccounts);
+		await admin('set_account_exclusion', {
+			user_id: users.alice,
+			reference: 'e2e-reviewed-restoration',
+			excluded: false,
+			note: 'Synthetic restoration after administrator review'
+		});
+		await login('alice');
+		assert.equal(captures.length, 4, 'Removal/restoration must never send an email');
+		assert.equal(await scalar('select count(*) from backpack.processing_errors;'), '0');
+		check(
+			'Project removal preserves accounts/answers, blocks new sign-ins and old-session writes, protects the data API, shows administrator contact and permits reviewed restoration'
 		);
 
 		await mkdir(join(root, '.supabase-local/e2e-artifacts'), { recursive: true });

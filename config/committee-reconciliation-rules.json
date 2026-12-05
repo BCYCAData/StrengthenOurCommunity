@@ -1,0 +1,18 @@
+{
+	"source_sha256": "25cc2b77ec55bdbd3965cc462448e1b42ef99f5e4686ff0d2c61c86cc1343c11",
+	"recorded_on": "2026-11-25",
+	"cutoff_local_date": "2025-10-01",
+	"on_or_after_cutoff_award": "backpack",
+	"before_cutoff_award": "starter_kit",
+	"removal_requests": "preserve_account_and_mark_removed",
+	"unmarked_rows": "no_previous_award",
+	"date_corrections": [
+		{
+			"source_row": 39,
+			"from": "26/1123",
+			"to": "26/11/2023",
+			"note": "User confirmed the date correction on 25 November 2026."
+		}
+	],
+	"unmarked_rows_recorded_on": "2026-12-05"
+}

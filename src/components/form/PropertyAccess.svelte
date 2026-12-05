@@ -1,4 +1,5 @@
 <script>
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
 	export let answers;
 	export let prefix = 'property-access';
 	const restrictions = [
@@ -15,7 +16,7 @@
 </script>
 
 <fieldset class="access">
-	<legend>Is access to your property restricted?</legend>
+	<legend>Is access to your property restricted?<CoreQuestionBadge /></legend>
 	<p>Answer Yes or No. You can save unanswered questions and return to them later.</p>
 	{#each [[true, 'Yes'], [false, 'No']] as [value, label]}
 		<label for={`${prefix}-${label}`}>
@@ -32,7 +33,7 @@
 		</label>
 	{/each}
 	<fieldset id={`${prefix}-restrictions`} hidden={answers.property_access_restricted !== true}>
-		<legend>If yes, please select the restrictions that apply</legend>
+		<legend>If yes, please select the restrictions that apply<CoreQuestionBadge /></legend>
 		{#each restrictions as [value, label]}
 			<label for={`${prefix}-restriction-${value}`}>
 				<input

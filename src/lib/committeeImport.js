@@ -178,3 +178,81 @@ export function reviewedCommitteeAction(row, sourceHash, note) {
 		'Choose an explicit reviewed starter-kit, backpack or exclusion decision. Pending rows are not applied.'
 	);
 }
+
+// Apply only the user's documented interpretation of this exact source file.
+// Suggestions do not apply awards, remove accounts, or resolve current identities.
+export function clarifyCommitteeSheet(parsed, rules, sourceHash) {
+	if (rules.source_sha256 !== sourceHash) return { ...parsed, clarifications_applied: false };
+	const rows = parsed.rows.map((source) => {
+		const row = {
+			...source,
+			errors: [...source.errors],
+			clarifications: [],
+			decision: 'pending',
+			suggested_decision: 'pending'
+		};
+		const correction = rules.date_corrections.find(
+			(item) => item.source_row === row.source_row && item.from === row.source_date
+		);
+		if (correction) {
+			row.awarded_on = committeeDate(correction.to);
+			row.errors = row.errors.filter(
+				(error) => !error.startsWith('Date must') && error !== 'Invalid calendar date.'
+			);
+			row.clarifications.push(
+				`Source date ${correction.from} corrected to ${correction.to}. ${correction.note}`
+			);
+		}
+		if (row.errors.length) return row;
+		if (row.delete_requested) {
+			row.classification = 'project_removal_candidate';
+			row.suggested_decision = 'exclude';
+			row.clarifications.push(
+				'Removal request: preserve the account and history, mark removed from the project, and refer sign-in attempts to the administrator.'
+			);
+		} else if (row.has_kit_marker && row.awarded_on) {
+			const backpack = row.awarded_on >= rules.cutoff_local_date;
+			row.classification = backpack ? 'backpack_candidate' : 'starter_kit_candidate';
+			row.suggested_decision = backpack
+				? rules.on_or_after_cutoff_award
+				: rules.before_cutoff_award;
+			row.clarifications.push(
+				`User clarification ${rules.recorded_on}: Has Kit means ${
+					backpack ? 'backpack on or after' : 'Emergency Starter Kit before'
+				} ${rules.cutoff_local_date}.`
+			);
+		} else if (!row.has_kit_marker && rules.unmarked_rows === 'no_previous_award') {
+			// Nothing is recorded for these rows: absence of an award is the default.
+			row.classification = 'no_previous_award';
+			row.suggested_decision = 'none';
+			row.clarifications.push(
+				`Committee clarification ${rules.unmarked_rows_recorded_on}: an unmarked row received neither an Emergency Starter Kit nor a backpack. Nothing needs recording; eligibility is assessed on the core questions.`
+			);
+		}
+		return row;
+	});
+	return {
+		rows,
+		clarifications_applied: true,
+		summary: {
+			...parsed.summary,
+			pre_cutoff_awards: rows.filter(
+				(r) => r.has_kit_marker && r.awarded_on && r.awarded_on < rules.cutoff_local_date
+			).length,
+			post_cutoff_awards: rows.filter(
+				(r) => r.has_kit_marker && r.awarded_on && r.awarded_on >= rules.cutoff_local_date
+			).length,
+			invalid_rows: rows.filter((r) => r.errors.length).length,
+			unknown: rows.filter((r) => r.classification === 'unknown').length,
+			no_previous_award: rows.filter((r) => r.classification === 'no_previous_award').length,
+			corrected_dates: rows.filter(
+				(r) =>
+					r.source_date &&
+					r.awarded_on &&
+					rules.date_corrections.some(
+						(c) => c.source_row === r.source_row && c.from === r.source_date
+					)
+			).length
+		}
+	};
+}

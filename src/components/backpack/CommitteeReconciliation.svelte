@@ -86,7 +86,9 @@
 			}
 			const provenance = `${note.trim()}\nCommittee CSV row ${row.source_row}; original date: ${
 				row.source_date || 'unknown'
-			}.${correctedDate ? ` Corrected to ${correctedDate}: ${correction.trim()}` : ''}`;
+			}.${correctedDate ? ` Corrected to ${correctedDate}: ${correction.trim()}` : ''}${
+				(row.clarifications || []).length ? ` ${row.clarifications.join(' ')}` : ''
+			}`;
 			if (!note.trim())
 				throw new Error('Enter a review note explaining the award type or exclusion decision.');
 			preview = reviewedCommitteeAction(
@@ -170,8 +172,23 @@
 				<option value="pending">Keep pending — do not apply</option>
 				<option value="starter_kit">Confirmed Emergency Starter Kit</option>
 				<option value="backpack">Confirmed historical backpack</option>
-				<option value="exclude">Exclude from programme pending account-removal review</option>
+				<option value="exclude">Mark removed from project — preserve account and history</option>
 			</select>
+			{#if row.suggested_decision === 'none'}
+				<p>
+					Confirmed spreadsheet meaning: no previous kit or backpack. There is nothing to record for
+					this row; keep it pending.
+				</p>
+			{:else if row.suggested_decision && row.suggested_decision !== 'pending'}
+				<p>
+					Confirmed spreadsheet meaning: {row.suggested_decision === 'exclude'
+						? 'removed from project'
+						: row.suggested_decision === 'backpack'
+						? 'historical backpack'
+						: 'Emergency Starter Kit'}. Account and household matching still require review.
+				</p>
+			{/if}
+			{#each row.clarifications || [] as clarification}<p>{clarification}</p>{/each}
 			<label for="committee-date">Corrected award date (only if verified)</label>
 			<input id="committee-date" type="date" bind:value={correctedDate} disabled={busy} />
 			<label for="committee-correction">Evidence for date correction</label>
@@ -195,7 +212,7 @@
 			</p>
 			<label class="inline-choice" for="committee-identity">
 				<input id="committee-identity" type="checkbox" bind:checked={identityConfirmed} />
-				 I checked that this is the same participant, not a reused email address.
+				I checked that this is the same participant, not a reused email address.
 			</label>
 			<p>Source reference: {preview.arguments.reference}</p>
 			<p>{preview.arguments.note}</p>

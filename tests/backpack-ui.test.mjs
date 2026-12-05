@@ -47,10 +47,12 @@ test('disabled or forbidden pages receive no participant snapshot', async () => 
 	for (const enabled of [false, true]) {
 		const loader = createCoordinatorPageLoader({
 			env: { BACKPACK_ADMIN_ENABLED: String(enabled) },
+			adminEmail: 'coordinator@example.test',
 			getClient
 		});
 		const result = await loader({ locals: { user: { id: 'user' } }, request });
 		assert.equal(result.body.initialSnapshot, null);
+		assert.equal(result.body.adminEmail, 'coordinator@example.test');
 		assert.equal(result.body.workerEnabled, false);
 		assert.equal(result.body.accessState, enabled ? 'forbidden' : 'disabled');
 		assert(!JSON.stringify(result).includes('private@example'));
@@ -61,6 +63,7 @@ test('authorized page uses the request-bound client and fails closed on database
 	let received;
 	const loader = createCoordinatorPageLoader({
 		env: { BACKPACK_ADMIN_ENABLED: 'true', BACKPACK_EMAIL_WORKER_ENABLED: 'false' },
+		adminEmail: 'coordinator@example.test',
 		getClient(r) {
 			received = r;
 			return {
@@ -78,6 +81,7 @@ test('authorized page uses the request-bound client and fails closed on database
 	const result = await loader({ locals: { user: { id: 'coordinator' } }, request });
 	assert.equal(received, request);
 	assert.equal(result.body.accessState, 'ready');
+	assert.equal(result.body.adminEmail, 'coordinator@example.test');
 	assert.equal(result.body.workerEnabled, false);
 	const broken = createCoordinatorPageLoader({
 		env: { BACKPACK_ADMIN_ENABLED: 'true' },

@@ -10,6 +10,8 @@
 
 	import Modal from '$components/Modal.svelte';
 	import SaveProfilePrompt from '$components/form/SaveProfilePrompt.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	let unsaved = false;
 	let modalVisible = false;
@@ -74,7 +76,11 @@
 			</div>
 		</div>
 
+		<CoreQuestionsNote />
 		<!-- phone-->
+		<p class="text-lg font-bold mx-4 mb-0">
+			Phone number (a mobile or landline is enough)<CoreQuestionBadge />
+		</p>
 		<div class="flex flex-row justify-between items-center py-2 mx-2">
 			<label class="text-lg font-bold mx-2" for="phone">Landline:</label>
 			<input

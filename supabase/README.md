@@ -1,7 +1,9 @@
 # Backpack programme backend
 
-This is an additive, locally tested implementation. **No hosted migrations have
-been applied and no production baseline or email sends have run.** The private
+This is an additive, locally tested implementation. **All 11 backpack/application-role
+migrations were applied to the hosted project on 25 November 2026. Qualification
+and email remain disabled; no production baseline or email sends have run.** See
+the [hosted rollout record](../docs/hosted-backpack-rollout-2026-11-25.md). The private
 `backpack` schema holds programme configuration, households, assessments and
 notification history. Account/profile answers remain in their existing tables.
 
@@ -116,8 +118,9 @@ approved. The new logic never depends on the external KYNG/addressing service.
    distinct household rows.
 4. Set the approved cutoff, explicit `scope_question_ids`, `excluded_question_ids`
    (possibly empty), catalogue version and approval time on the draft policy.
-   Configure sender/reply-to/coordinator addresses and an HTTPS authenticated
-   profile URL. Enable assessment only; keep email disabled.
+   Configure sender/reply-to/coordinator addresses, the optional `contact_line`
+   and an HTTPS authenticated profile URL (see coordinator-operations.md, "Email
+   settings"). Enable assessment only; keep email disabled.
 5. Rerun `backpack_baseline()` with these final rules and resolved households.
    Review `select * from public.backpack_report();` and reconcile historical awards.
    Use the coordinator `run_baseline`/`review_baseline` actions to record that review
@@ -167,7 +170,8 @@ in [.env.example](../.env.example):
   arbitrary background profile updates do not request them.
 - `BACKPACK_WORKER_SECRET`: scheduler bearer credential.
 - `BACKPACK_EMAIL_WORKER_ENABLED=true`: explicit environment switch.
-- `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: server-side project access.
+- `SUPABASE_SERVICE_ROLE_KEY`: server-side project access (Sensitive, Production
+  only). The worker uses the app's existing `VITE_SUPABASE_URL` for the project URL.
 - `RESEND_API_KEY`: sending credential for the approved account/domain.
 
 The policy must also be enabled, baseline-reviewed and email-enabled. A disabled
@@ -227,3 +231,28 @@ leaves the three historical/email rollout decisions pending and does not approve
 the policy, baseline, or sending. The initial policy and v2 catalogue are frozen
 for migration-history checks. Database regressions cover the exact cutoff instant,
 conditional gate selections and optional truck-access details under these rules.
+
+The 25 November clarification migration records post-cutoff Has Kit entries as
+backpacks and the corrected date as 26 November 2023. The derived private report
+now has 30 starter-kit candidates, 19 backpack candidates, 15 removal requests
+and six unresolved rows, with the original source retained. It also supplies the
+own-account removal RPC and restrictive profile policy used by the web access
+checks. Deploy migrations before the new app version. The administrator contact
+is configured separately in `config/project-access.json`; removal and reviewed
+restoration preserve the account/history. On 5 December 2026 the committee
+confirmed the six unmarked rows had no previous award
+(`20261205010000_resolve_unmarked_rows.sql`). Email setup (approved wording,
+verified sender, reply-to and BCC) is the remaining rollout gate; no real
+reconciliation records or sends are applied automatically.
+
+## Dedicated application roles
+
+Apply `20261125010000_project_roles.sql` before deploying the role-aware application.
+`app_private.user_roles` replaces the old coordinator allowlist. Administrators
+have `administrator`; backpack coordinators require both `administrator` and
+`backpack_coordinator`. The server uses own-account `project_roles()` for navigation
+and route guards; coordinator SQL checks the live roles independently. Editable
+user metadata no longer controls administrator navigation. No administrator roles
+are inferred from existing metadata or coordinator appointments. Review and grant
+approved administrator roles before rollout. Role grants do not activate assessment
+or email. See [role setup and revocation](../docs/project-roles.md).

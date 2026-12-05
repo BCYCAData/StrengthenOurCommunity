@@ -62,8 +62,12 @@
 	}
 </script>
 
-<section class="participant-status" aria-labelledby="backpack-status-title">
+<section id="backpack-status" class="participant-status" aria-labelledby="backpack-status-title">
 	<h2 id="backpack-status-title">Your backpack status</h2>
+	<p>
+		This view shows your own status and unanswered key questions. Only programme coordinators can
+		review households and record awards.
+	</p>
 	{#if !status}<p>Your status is temporarily unavailable. Your saved answers are unaffected.</p>
 	{:else if status.state === 'unconfigured'}<p>
 			Backpack eligibility checks are not active yet, so we cannot tell you whether your household

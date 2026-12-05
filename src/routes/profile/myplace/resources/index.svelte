@@ -10,6 +10,8 @@
 
 	import Modal from '$components/Modal.svelte';
 	import SaveProfilePrompt from '$components/form/SaveProfilePrompt.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	let unsaved = false;
 	let modalVisible = false;
@@ -37,6 +39,7 @@
 	action="/profile/myplace/resources"
 	method="POST"
 >
+	<CoreQuestionsNote />
 	<!-- <div class="flex flex-row">
 			<div class="w-1/2" />
 			<button
@@ -66,7 +69,7 @@
 	<!-- static_water_available -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label class="tracking-wide mr-4 mt-1 text-lg font-bold mb-1" for="static_water_available_list">
-			Are there any static water supplies on the property?
+			Are there any static water supplies on the property?<CoreQuestionBadge />
 		</label>
 		<div class="flex rounded-lg bg-orange-50 mx-3">
 			<div

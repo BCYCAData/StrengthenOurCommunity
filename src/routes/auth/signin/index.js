@@ -1,4 +1,6 @@
-import { supabaseClient, supabaseRedirectBase } from '$lib/dbClient';
+import { supabaseRedirectBase } from '$lib/dbClient';
+import { projectAccessClient } from '$lib/server/projectAccessClient';
+import { isProjectRemoved } from '$lib/server/projectAccess';
 
 export async function GET({ locals }) {
 	if (locals.user) {
@@ -22,7 +24,8 @@ export async function POST({ request }) {
 
 	const headers = { location: '/profile' };
 
-	const { session, error } = await supabaseClient.auth.signIn({ email, password });
+	const client = projectAccessClient();
+	const { session, error } = await client.auth.signIn({ email, password });
 
 	if (error) {
 		return {
@@ -33,6 +36,20 @@ export async function POST({ request }) {
 		};
 	}
 	if (session) {
+		try {
+			if (await isProjectRemoved(client)) {
+				await client.auth.signOut();
+				return {
+					status: 303,
+					headers: { location: '/auth/removed', 'Cache-Control': 'private, no-store' }
+				};
+			}
+		} catch {
+			return {
+				status: 503,
+				body: { errorMessage: 'We could not check project access. Please try again.' }
+			};
+		}
 		console.log('Got supabaseRedirectBase', supabaseRedirectBase);
 		const response = await fetch(`${supabaseRedirectBase}/api/auth/callback`, {
 			// const response = await fetch(`http://localhost:5173/api/auth/callback`, {

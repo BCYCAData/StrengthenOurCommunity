@@ -1,169 +1,187 @@
 <script>
 	import Logo from '$components/header/logo/Logo.svelte';
 	import { page, session } from '$app/stores';
+	import { onMount, onDestroy } from 'svelte';
+	import { createRoleSessionRefresh } from '../../../lib/projectRoleSession.js';
+	const roleRefresh = createRoleSessionRefresh({
+		getUserId: () => $session?.user?.id,
+		setRoles: (projectRoles) => {
+			$session = { ...$session, projectRoles };
+		}
+	});
+	let mounted = false;
+	let previousRoleKey = '';
+	onMount(() => {
+		mounted = true;
+	});
+	onDestroy(() => roleRefresh.stop());
+	$: roleKey = `${$session?.user?.id || ''}:${$page.url.pathname}`;
+	$: if (mounted && roleKey !== previousRoleKey) {
+		previousRoleKey = roleKey;
+		roleRefresh.refresh();
+	}
 
-	let menuOpen = true;
+	let menuOpen = false;
+	$: if ($page.url.pathname) menuOpen = false;
 
-	const handleNav = () => {
-		menuOpen = !menuOpen;
-	};
-	// console.log($session.user.app_metadata);
+	$: signedIn = Boolean($session?.user?.id);
+	$: links = [
+		{ href: '/', label: 'Home', primary: true },
+		{ href: '/about', label: 'About', primary: true },
+		{ href: '/contact', label: 'Contact Us', primary: true },
+		...(signedIn
+			? [
+					{ href: '/profile', label: 'Profile' },
+					...($session?.projectRoles?.backpack_coordinator === true
+						? [
+								{
+									href: '/admin/backpacks',
+									label: 'Backpack programme',
+									restriction: 'Coordinators only'
+								}
+						  ]
+						: []),
+					...($session?.projectRoles?.administrator === true
+						? [{ href: '/admin', label: 'Administrator' }]
+						: []),
+					{ href: '/api/auth/logout', label: 'Sign Out' }
+			  ]
+			: [{ href: '/auth/signin', label: 'Sign In' }])
+	];
+	function isCurrent(href, url) {
+		return url.pathname === href;
+	}
 </script>
 
-<nav class="h-15 flex justify-around items-center bg-orange-500">
+<nav class="site-nav" aria-label="Primary">
 	<Logo />
-	<!-- Primary Navbar items -->
-	<div class="flex ml-[89px] items-center">
-		<div class="hidden md:block">
-			<a
-				class:active={$page.url.pathname.endsWith('/')}
-				sveltekit:prefetch
-				href="/"
-				class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-			>
-				Home
-			</a>
-			<a
-				class:active={$page.url.pathname.endsWith('/about')}
-				sveltekit:prefetch
-				href="/about"
-				class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-			>
-				About
-			</a>
-			<a
-				class:active={$page.url.pathname.endsWith('/contact')}
-				sveltekit:prefetch
-				href="/contact"
-				class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-			>
-				Contact Us
-			</a>
-		</div>
-	</div>
-
-	<!-- Secondary Navbar items -->
-	<div class="md:flex items-center">
-		<div class="hidden md:block">
-			{#if $session?.user?.id}
-				{#if $session?.user?.user_metadata.bcycadata === 'admin'}
-					<a
-						class:active={$page.url.pathname.includes('/admin')}
-						href="/admin"
-						class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-					>
-						Administrator
-					</a>
-				{/if}
-				<a
-					class:active={$page.url.pathname.includes('/profile')}
-					href="/profile"
-					class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-				>
-					Profile
-				</a>
-				<a
-					href="/api/auth/logout"
-					class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-				>
-					Sign Out
-				</a>
-			{:else}
-				<a
-					class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-					class:active={$page.url.pathname.endsWith('/signin')}
-					sveltekit:prefetch
-					href="/auth/signin"
-				>
-					Sign In
-				</a>
-			{/if}
-		</div>
-		<div
-			class="text-sm pl-3 mb-4 mt-6 bg-orange-500 text-center z-50 font-extrabold text-orange-600 md:hidden"
-		>
-			Strengthen Our Community
-		</div>
-		<!-- Mobile menu button -->
-		<div class="md:hidden flex items-center">
-			<button class="outline-none bg-transparent mobile-menu-button" on:click={handleNav}>
-				<svg
-					class=" w-6 h-6 text-orange-600 hover:text-red-700 "
-					x-show="!showMenu"
-					fill="none"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					stroke-width="2"
-					viewBox="0 0 24 24"
-					stroke="currentColor"
-				>
-					<path d="M4 6h16M4 12h16M4 18h16" />
-				</svg>
-			</button>
-		</div>
-	</div>
-	<!-- Mobile menu -->
-	<div class="bg-orange-500 absolute w-full mobile-menu" class:hidden={menuOpen}>
-		<ul class="space-y-2 list-none">
-			<li>
-				<a
-					on:click={handleNav}
-					class:active={$page.url.pathname.endsWith('/')}
-					sveltekit:prefetch
-					href="/"
-					class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-				>
-					Home
-				</a>
-			</li>
-			<li>
-				<a
-					on:click={handleNav}
-					class:active={$page.url.pathname.endsWith('/about')}
-					sveltekit:prefetch
-					href="/about"
-					class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-				>
-					About
-				</a>
-			</li>
-			<li>
-				<a
-					on:click={handleNav}
-					class:active={$page.url.pathname.endsWith('/contact')}
-					sveltekit:prefetch
-					href="/contact"
-					class="p-2 text-stone-100 bg-[#0099E8] font-semibold rounded-xl outline-black"
-				>
-					Contact Us
-				</a>
-			</li>
-			<li>
-				{#if $session?.user?.id}
-					<a
-						href="/api/auth/logout"
-						class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-					>
-						Sign Out
-					</a>
-				{:else}
-					<a
-						class:active={$page.url.pathname.endsWith('/signin')}
-						class="p-2 text-stone-100 bg-orange-500 font-semibold rounded-xl outline-black"
-						sveltekit:prefetch
-						href="/auth/signin"
-					>
-						Sign In
-					</a>
-				{/if}
-			</li>
-		</ul>
+	<span class="mobile-title">Strengthen Our Community</span>
+	<button
+		type="button"
+		class="menu-toggle"
+		aria-controls="primary-links"
+		aria-expanded={menuOpen}
+		on:click={() => (menuOpen = !menuOpen)}
+	>
+		Menu
+	</button>
+	<div id="primary-links" class="nav-links" class:open={menuOpen}>
+		{#each [true, false] as primary}
+			<ul class:primary-links={primary}>
+				{#each links.filter((link) => Boolean(link.primary) === primary) as link (link.href)}
+					<li>
+						<a
+							href={link.href}
+							class:public-link={primary}
+							aria-current={isCurrent(link.href, $page.url) ? 'page' : undefined}
+							on:click={() => (menuOpen = false)}
+						>
+							{link.label}
+							{#if link.restriction}<small>{link.restriction}</small>{/if}
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/each}
 	</div>
 </nav>
 
 <style>
-	a.active {
-		background-color: rgb(253, 186, 116);
-		color: rgb(249, 115, 22);
+	.site-nav {
+		display: flex;
+		justify-content: space-around;
+		align-items: center;
+		block-size: 60px;
+		background: #f97316;
+		position: relative;
+	}
+	.nav-links {
+		display: contents;
+	}
+	ul {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.primary-links {
+		margin-inline-start: 89px;
+	}
+	a {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 8px;
+		border-radius: 12px;
+		font-weight: 600;
+		color: #f5f5f4;
+		background: #f97316;
+	}
+	a.public-link {
+		background: #0099e8;
+	}
+	small {
+		font-size: 0.75rem;
+		font-weight: 400;
+	}
+	a[aria-current='page'] {
+		background: #fdba74;
+		color: #431407;
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+	a:focus-visible,
+	button:focus-visible {
+		outline: 3px solid #431407;
+		outline-offset: 2px;
+	}
+	.menu-toggle,
+	.mobile-title {
+		display: none;
+	}
+	@media (max-width: 1100px) {
+		.site-nav {
+			justify-content: space-between;
+			padding-inline: 0.5rem;
+		}
+		.mobile-title {
+			display: block;
+			font-size: 0.875rem;
+			font-weight: 800;
+			color: #431407;
+		}
+		.menu-toggle {
+			display: block;
+			min-block-size: 44px;
+			padding: 0.5rem;
+			color: #431407;
+			font-weight: 600;
+		}
+		.nav-links {
+			display: none;
+		}
+		.nav-links.open {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			position: absolute;
+			inset-inline: 0;
+			inset-block-start: 100%;
+			padding: 0.75rem;
+			background: #f97316;
+			z-index: 50;
+		}
+		ul {
+			flex-wrap: wrap;
+			gap: 0.5rem;
+		}
+		.primary-links {
+			margin-inline-start: 0;
+		}
+		a {
+			min-block-size: 44px;
+		}
 	}
 </style>

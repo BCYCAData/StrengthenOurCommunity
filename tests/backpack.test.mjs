@@ -214,10 +214,10 @@ test('HTTP worker supports a test transport while recording the real acknowledge
 		env: {
 			BACKPACK_WORKER_SECRET: 'test-worker',
 			BACKPACK_EMAIL_WORKER_ENABLED: 'true',
-			SUPABASE_URL: 'http://127.0.0.1:54921',
 			SUPABASE_SERVICE_ROLE_KEY: 'local-test-key',
 			RESEND_API_KEY: 'simulated-provider'
 		},
+		supabaseUrl: 'http://127.0.0.1:54921',
 		createClient: () => client,
 		fetchEmail: async (url, init) => {
 			providerCalls++;
@@ -242,15 +242,16 @@ test('enabled HTTP worker uses the installed Supabase v1 server-only options', a
 	const env = {
 		BACKPACK_WORKER_SECRET: 'secret',
 		BACKPACK_EMAIL_WORKER_ENABLED: 'true',
-		SUPABASE_URL: 'https://example.supabase.co',
 		SUPABASE_SERVICE_ROLE_KEY: 'service-key',
 		RESEND_API_KEY: 'resend-key'
 	};
+	const supabaseUrl = 'https://example.supabase.co';
 	let options;
 	const handler = createDispatchHandler({
 		env,
+		supabaseUrl,
 		createClient(url, key, opts) {
-			assert.equal(url, env.SUPABASE_URL);
+			assert.equal(url, supabaseUrl);
 			assert.equal(key, env.SUPABASE_SERVICE_ROLE_KEY);
 			options = opts;
 			return clientFor(null);

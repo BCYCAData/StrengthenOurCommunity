@@ -7,6 +7,8 @@
 	import SaveProfilePrompt from '$components/form/SaveProfilePrompt.svelte';
 
 	import TextAreaInput from '$components/form/inputs/TextAreaInput.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	let unsaved = false;
 	let modalVisible = false;
@@ -35,13 +37,14 @@
 	action="/profile/myplace/hazards"
 	method="POST"
 >
+	<CoreQuestionsNote />
 	<!-- site_hazards_list -->
 	<div class="flex flex-row justify-between items-center px-4 mt-2">
 		<label
 			class="tracking-wide mr-4 mt-1 text-orange-900 text-l font-bold mb-1"
 			for="site_hazards_list"
 		>
-			Do you have any of the following on your property?
+			Do you have any of the following on your property?<CoreQuestionBadge />
 		</label>
 		<div class="flex rounded-lg bg-orange-50 mx-3">
 			<div class="tracking-wide text-lg font-bold mb-1" name="site_hazards_list">

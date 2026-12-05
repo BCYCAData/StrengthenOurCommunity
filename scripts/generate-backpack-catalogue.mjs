@@ -101,11 +101,17 @@ if (policy.adopted_requirements?.length) {
 	assert(
 		policy.adopted_requirements.every((item) => initialPolicy.pending_confirmations.includes(item))
 	);
+	const isResolved = (item) =>
+		(policy.resolved_rollout_decisions || []).some((resolved) => resolved.confirmation === item);
+	const unresolvedReviews = (policy.added_data_reviews || [])
+		.map((item) => item.review)
+		.filter((item) => !isResolved(item));
+	assert.deepEqual(policy.unresolved_data_reviews || [], unresolvedReviews);
 	assert.deepEqual(
 		policy.pending_confirmations,
-		initialPolicy.pending_confirmations.filter(
-			(item) => !policy.adopted_requirements.includes(item)
-		),
+		initialPolicy.pending_confirmations
+			.filter((item) => !policy.adopted_requirements.includes(item) && !isResolved(item))
+			.concat(unresolvedReviews),
 		'Adoption must retain all outstanding rollout decisions'
 	);
 	const adoptionPath = 'supabase/migrations/20261123020000_adopt_committee_requirements.sql';
@@ -142,4 +148,98 @@ from backpack.policies p where p.id=r.policy_id and p.catalogue_version=${litera
 	if (process.argv.includes('--check'))
 		assert.equal(after, before, 'Policy adoption migration is stale');
 	else writeFileSync(adoptionPath, after);
+}
+
+// Each batch of rollout decisions has its own migration. Applied migrations are
+// immutable, so a later decision never rewrites an earlier batch's block.
+const decisionMigrations = {
+	'2026-11-25': 'supabase/migrations/20261125000000_committee_clarifications_and_removal.sql',
+	'2026-12-05': 'supabase/migrations/20261205010000_resolve_unmarked_rows.sql'
+};
+const firstDecisionBatch = '2026-11-25';
+const writeBlock = (path, marker, block) => {
+	const pattern = new RegExp(`-- BEGIN ${marker}[\\s\\S]*?-- END ${marker}`);
+	const before = readFileSync(path, 'utf8');
+	assert(before.includes(`-- BEGIN ${marker}`), `${path} needs ${marker} markers`);
+	const after = before.replace(pattern, block);
+	if (process.argv.includes('--check')) assert.equal(after, before, `${path} is stale`);
+	else writeFileSync(path, after);
+};
+if (policy.resolved_rollout_decisions?.length) {
+	const reviews = (policy.added_data_reviews || []).map((item) => item.review);
+	assert(
+		policy.resolved_rollout_decisions.every(
+			(item) =>
+				(initialPolicy.pending_confirmations.includes(item.confirmation) ||
+					reviews.includes(item.confirmation)) &&
+				item.resolution &&
+				decisionMigrations[item.recorded_on]
+		),
+		'Each resolved decision needs a known confirmation and a migration for its recorded_on date'
+	);
+	for (const [recordedOn, batchPath] of Object.entries(decisionMigrations)) {
+		if (recordedOn === firstDecisionBatch) continue;
+		const batch = policy.resolved_rollout_decisions.filter(
+			(item) => item.recorded_on === recordedOn
+		);
+		if (!batch.length) continue;
+		writeBlock(
+			batchPath,
+			'GENERATED COMMITTEE DECISIONS',
+			`-- BEGIN GENERATED COMMITTEE DECISIONS
+update backpack.policy_review_requests r
+set pending_confirmations=(
+ select coalesce(jsonb_agg(value order by ord),'[]'::jsonb)
+ from jsonb_array_elements(r.pending_confirmations) with ordinality as items(value,ord)
+ where not ${literal(
+		JSON.stringify(batch.map((item) => item.confirmation))
+ )}::jsonb @> jsonb_build_array(value)
+), resolved_rollout_decisions=r.resolved_rollout_decisions || (
+ select coalesce(jsonb_agg(value order by ord),'[]'::jsonb)
+ from jsonb_array_elements(${literal(
+		JSON.stringify(batch)
+ )}::jsonb) with ordinality as items(value,ord)
+ where not r.resolved_rollout_decisions @> jsonb_build_array(value)
+)
+from backpack.policies p where p.id=r.policy_id and p.catalogue_version=${literal(
+				policy.catalogue_version
+			)};
+-- END GENERATED COMMITTEE DECISIONS`
+		);
+	}
+	// The first batch's block is regenerated from exactly the decisions and data
+	// reviews it introduced, so it stays identical after later resolutions.
+	const resolved = policy.resolved_rollout_decisions.filter(
+		(item) => item.recorded_on === firstDecisionBatch
+	);
+	const addedReviews = (policy.added_data_reviews || [])
+		.filter((item) => item.added_on === firstDecisionBatch)
+		.map((item) => item.review);
+	const path = decisionMigrations[firstDecisionBatch];
+	const block = `-- BEGIN GENERATED COMMITTEE CLARIFICATIONS
+update backpack.policy_review_requests r
+set pending_confirmations=(
+ select coalesce(jsonb_agg(value order by ord),'[]'::jsonb)
+ from jsonb_array_elements(r.pending_confirmations) with ordinality as items(value,ord)
+ where not ${literal(
+		JSON.stringify(resolved.map((item) => item.confirmation))
+ )}::jsonb @> jsonb_build_array(value)
+) || (
+ select coalesce(jsonb_agg(value),'[]'::jsonb)
+ from jsonb_array_elements(${literal(JSON.stringify(addedReviews))}::jsonb) items(value)
+ where not r.pending_confirmations @> jsonb_build_array(value)
+), resolved_rollout_decisions=${literal(JSON.stringify(resolved))}::jsonb
+from backpack.policies p where p.id=r.policy_id and p.catalogue_version=${literal(
+		policy.catalogue_version
+	)};
+-- END GENERATED COMMITTEE CLARIFICATIONS`;
+	const before = readFileSync(path, 'utf8');
+	assert(before.includes('-- BEGIN GENERATED COMMITTEE CLARIFICATIONS'));
+	const after = before.replace(
+		/-- BEGIN GENERATED COMMITTEE CLARIFICATIONS[\s\S]*?-- END GENERATED COMMITTEE CLARIFICATIONS/,
+		block
+	);
+	if (process.argv.includes('--check'))
+		assert.equal(after, before, 'Committee clarification migration is stale');
+	else writeFileSync(path, after);
 }

@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { resolve, relative, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCommitteeSheet } from '../src/lib/committeeImport.js';
+import { parseCommitteeSheet, clarifyCommitteeSheet } from '../src/lib/committeeImport.js';
 
 async function main() {
 	const root = fileURLToPath(new URL('../', import.meta.url));
@@ -18,7 +18,14 @@ async function main() {
 		throw new Error('Keep committee sources and reports inside ignored data/committee.');
 	const bytes = await readFile(path);
 	const source_sha256 = createHash('sha256').update(bytes).digest('hex');
-	const parsed = parseCommitteeSheet(bytes.toString('utf8'));
+	const rules = JSON.parse(
+		await readFile(join(root, 'config/committee-reconciliation-rules.json'), 'utf8')
+	);
+	const parsed = clarifyCommitteeSheet(
+		parseCommitteeSheet(bytes.toString('utf8')),
+		rules,
+		source_sha256
+	);
 	if (process.argv.includes('--match-local')) {
 		const result = spawnSync(
 			process.execPath,
@@ -94,7 +101,14 @@ async function main() {
 	};
 	const output = join(dirname(path), 'committee-reconciliation-review.json');
 	await writeFile(output, JSON.stringify(report, null, 2) + '\n', { mode: 0o600 });
-	console.log(JSON.stringify({ report: output, summary: parsed.summary, applied: 0 }));
+	console.log(
+		JSON.stringify({
+			report: output,
+			summary: parsed.summary,
+			clarifications_applied: parsed.clarifications_applied,
+			applied: 0
+		})
+	);
 }
 main().catch((error) => {
 	console.error(error.message);

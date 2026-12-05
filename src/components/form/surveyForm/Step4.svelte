@@ -1,5 +1,6 @@
 <script>
 	import CriticalAssets from '$components/form/CriticalAssets.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 	import { yesNoMaybeOptions, yesNoOptions } from '$lib/profileOptions';
 	import NumberInput from '$components/form/inputs/NumberInput.svelte';
 
@@ -8,6 +9,8 @@
 	let live_stock_present = surveyData.live_stock_present;
 	let live_stock_safe_area = surveyData.live_stock_safe_area;
 </script>
+
+<CoreQuestionsNote />
 
 <h3 class="text-base sm:text-lg">Please record the number of pets you have on this property</h3>
 <div class="p-2 rounded-lg bg-orange-300">

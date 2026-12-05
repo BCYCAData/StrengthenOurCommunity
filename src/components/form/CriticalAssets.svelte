@@ -1,10 +1,11 @@
 <script>
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
 	export let answers;
 	export let prefix = 'critical-assets';
 </script>
 
 <fieldset>
-	<legend>Your house may not be the only critical asset.</legend>
+	<legend>Your house may not be the only critical asset.<CoreQuestionBadge /></legend>
 	<p>
 		If there are others (e.g. sheds, machinery, crops, livestock), please select Yes. Otherwise
 		select No.

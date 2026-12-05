@@ -1,5 +1,7 @@
 <script>
 	import PropertyAccess from '$components/form/PropertyAccess.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 	import { yesNoOptions, accessOptions } from '$lib/profileOptions';
 	import { formatMobile, formatPhone } from '$lib/utils';
 
@@ -14,6 +16,8 @@
 	let otherAccessChecked = surveyData.truck_access === 4 ? true : false;
 	let rentingChecked = surveyData.property_rented;
 </script>
+
+<CoreQuestionsNote />
 
 <h3 class="text-base sm:text-lg">What is your name?</h3>
 <div class="p-2 rounded-lg bg-orange-300">
@@ -47,7 +51,9 @@
 	</div>
 </div>
 
-<h3 class="text-base sm:text-lg">What is your property address?</h3>
+<h3 class="text-base sm:text-lg font-bold">
+	What is your property address?<CoreQuestionBadge />
+</h3>
 <div class="p-2 rounded-lg bg-orange-300">
 	<input
 		type="text"
@@ -156,8 +162,8 @@
 	</div>
 </div>
 
-<h3 class="text-base sm:text-lg">
-	Is your property well sign-posted and numbered clearly from the road?
+<h3 class="text-base sm:text-lg font-bold">
+	Is your property well sign-posted and numbered clearly from the road?<CoreQuestionBadge />
 </h3>
 <div class="p-2 flex justify-start rounded-lg bg-orange-300">
 	{#each yesNoOptions as { value, lable }}
@@ -170,8 +176,8 @@
 
 <PropertyAccess answers={surveyData} prefix="survey-access" />
 
-<h3 class="text-base sm:text-lg">
-	Is there easy truck access to the buildings, boundaries and paddocks?
+<h3 class="text-base sm:text-lg font-bold">
+	Is there easy truck access to the buildings, boundaries and paddocks?<CoreQuestionBadge />
 </h3>
 <div class="p-2 flex justify-start rounded-lg bg-orange-300">
 	<ul class="list-none w-full pl-0 m-0">
@@ -217,7 +223,7 @@
 	</ul>
 </div>
 
-<h3 class="text-base sm:text-lg">What is your phone number?</h3>
+<h3 class="text-base sm:text-lg font-bold">What is your phone number?<CoreQuestionBadge /></h3>
 <div class="p-2 rounded-lg bg-orange-300">
 	<div class="flex flex-row sm:text-lg">
 		<label class="pl-2" for="mobile">Mobile</label>

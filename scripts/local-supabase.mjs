@@ -77,7 +77,6 @@ function configureApp(config) {
 		BACKPACK_PARTICIPANT_STATUS_ENABLED: 'true',
 		BACKPACK_ASSESSMENT_ENABLED: 'false',
 		BACKPACK_EMAIL_WORKER_ENABLED: 'false',
-		SUPABASE_URL: apiURL,
 		SUPABASE_SERVICE_ROLE_KEY: '',
 		RESEND_API_KEY: '',
 		BACKPACK_WORKER_SECRET: ''
@@ -149,9 +148,11 @@ async function seed(config) {
 		});
 		created = true;
 	}
-	const sql = `insert into backpack.coordinators(user_id,note)
-	 select id,'Local synthetic test coordinator' from auth.users where email='coordinator@example.test'
-	 on conflict(user_id) do nothing;
+	const sql = `insert into app_private.user_roles(user_id,role,note)
+	 select u.id,r.role,'Local synthetic test coordinator' from auth.users u
+	 cross join (values ('administrator'),('backpack_coordinator')) as r(role)
+	 where u.email='coordinator@example.test'
+	 on conflict(user_id,role) do update set active=true;
 	 ${created ? 'select public.backpack_baseline();' : ''}`;
 	const result = spawnSync(
 		'docker',

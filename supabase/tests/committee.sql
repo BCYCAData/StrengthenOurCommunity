@@ -10,7 +10,8 @@ end $$;
 select pg_temp.assert((select count(*)=2 from backpack.catalogues),'original catalogue retained');
 select pg_temp.assert((select approved_at is null and not enabled and not email_enabled from backpack.policies where id=2),'committee policy is unapproved and disabled');
 select pg_temp.assert((select cutoff_at='2025-09-30T14:00:00Z' from backpack.policies where id=2),'Sydney midnight cutoff adopted');
-select pg_temp.assert((select jsonb_array_length(adopted_requirements)=3 and jsonb_array_length(pending_confirmations)=3 from backpack.policy_review_requests where policy_id=2),'upgrade adopts three supplied requirements and preserves three rollout decisions');
+select pg_temp.assert((select jsonb_array_length(adopted_requirements)=3 and jsonb_array_length(resolved_rollout_decisions)=3 and pending_confirmations='["Final sender/reply-to/BCC addresses and email wording."]'::jsonb from backpack.policy_review_requests where policy_id=2),'upgrades resolve the three spreadsheet decisions and retain only the email setup gate');
+select pg_temp.assert((select resolved_rollout_decisions->2->>'recorded_on'='2026-12-05' from backpack.policy_review_requests where policy_id=2),'unmarked-row decision appended after the 25 November decisions');
 select pg_temp.assert(not exists(
  select 1 from backpack.policy_review_requests r,
  jsonb_array_elements(r.adopted_requirements) a(value),jsonb_array_elements(r.pending_confirmations) p(value)
@@ -57,7 +58,9 @@ update auth.users set created_at='2026-01-01' where id='00000000-0000-0000-0000-
 select public.backpack_baseline();
 select pg_temp.assert(backpack.has_historical_kit('00000000-0000-0000-0000-000000000002'),'legacy kitdate alias recognised');
 select pg_temp.assert((select count(*)=0 from backpack.notifications),'baseline creates no emails');
-insert into backpack.coordinators(user_id,note) values('00000000-0000-0000-0000-000000000090','Synthetic review');
+insert into app_private.user_roles(user_id,role,note) values
+ ('00000000-0000-0000-0000-000000000090','administrator','Synthetic review'),
+ ('00000000-0000-0000-0000-000000000090','backpack_coordinator','Synthetic review');
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000090',false);
 do $$ declare m record; preview jsonb; begin
  for m in select user_id,household_id from backpack.memberships loop
@@ -90,6 +93,24 @@ insert into backpack.notifications(household_id,programme,kind,assessment_id,pol
  select household_id,'backpack','complete',assessment_id,2 from backpack.household_status where household_id=(select household_id from backpack.memberships where user_id='00000000-0000-0000-0000-000000000001');
 select public.backpack_admin('set_account_exclusion','{"user_id":"00000000-0000-0000-0000-000000000001","reference":"reviewed-deletion-request","excluded":true,"note":"Exclude pending separate account-removal review; preserve account"}');
 select pg_temp.assert((select count(*)=4 from auth.users),'exclusion never deletes accounts');
+-- Synthetic ownership policy: the production/local profile already has ownership policies.
+grant select,update on public.profile to authenticated;
+grant usage on schema auth to authenticated;
+create policy committee_fixture_owner on public.profile to authenticated using (id=auth.uid()) with check(id=auth.uid());
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+set role authenticated;
+select pg_temp.assert(public.project_is_removed(),'participant can read only their own removal state');
+select pg_temp.assert((select count(*)=0 from public.profile),'old removed token cannot read profile through data API');
+update public.profile set mobile='0400000001' where id=auth.uid();
+reset role;
+select pg_temp.assert((select mobile='0400000000' from public.profile where id='00000000-0000-0000-0000-000000000001'),'removed token cannot update saved answers');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',false);
+set role authenticated;
+select pg_temp.assert(not public.project_is_removed(),'another active participant is not marked removed');
+select pg_temp.assert((select count(*)=1 from public.profile),'active participant retains owner access');
+reset role;
+select pg_temp.assert(not has_function_privilege('anon','public.project_is_removed()','execute'),'anonymous cannot enumerate project removals');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000090',false);
 select pg_temp.assert((backpack.baseline_readiness(2)->>'assessable_accounts')::integer=2,'excluded accounts removed from readiness counts');
 do $$ declare run jsonb; begin
  run:=public.backpack_admin('run_baseline','{"policy_id":2,"note":"Reassess after exclusion"}');

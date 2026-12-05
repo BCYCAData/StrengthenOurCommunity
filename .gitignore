@@ -13,6 +13,7 @@ node_modules
 /docs/backpack-email-implementation-plan.md
 /.supabase-local/
 /supabase/.temp/
+skills-lock.json
 
 # Local committee returns and supporting data
 /data/committee/
@@ -20,3 +21,6 @@ node_modules
 # modern-web-guidance agent skill (installed locally, not shared)
 **/.agents/skills/modern-web-guidance/
 **/.claude/skills/modern-web-guidance
+
+# Local agent tooling
+/.agents/

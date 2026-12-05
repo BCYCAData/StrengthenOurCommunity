@@ -11,6 +11,7 @@
 	export let initialSnapshot = null;
 	export let accessState = 'disabled';
 	export let workerEnabled = false;
+	export let adminEmail = '';
 	export let requestAction = coordinatorAction;
 	let access = accessState;
 	let snapshot = initialSnapshot;
@@ -128,6 +129,27 @@
 					: 'Email sending disabled'}
 			</span>{/if}
 	</header>
+	<section class="panel">
+		<h2>Who can use these tools?</h2>
+		<p>
+			Access is limited to confirmed accounts with both the administrator and backpack coordinator
+			roles. Administrator access alone does not grant this additional permission.
+		</p>
+		<p>
+			Coordinator tools cover households, special cases, backpack awards, baseline review, committee
+			returns and email history. Participants can view their own information through <a
+				href="/profile#backpack-status"
+			>
+				My backpack
+			</a>
+			.
+		</p>
+		<p>
+			For coordinator access, contact
+			{#if adminEmail}<a href={`mailto:${adminEmail}`}>{adminEmail}</a>{:else}the programme
+				administrator{/if}. Appointments are managed by the programme administrator.
+		</p>
+	</section>
 	{#if access !== 'ready'}
 		<section class="panel" aria-label="Coordinator access">
 			{#if access === 'disabled'}<h2>Coordinator tools are not enabled</h2>

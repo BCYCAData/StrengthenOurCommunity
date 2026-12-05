@@ -31,7 +31,8 @@ SMTP or Resend credentials are configured.
 
 The seeded password for all four accounts is `LocalBackpack2026!`:
 
-- `coordinator@example.test`: confirmed and included in the coordinator allowlist.
+- `coordinator@example.test`: confirmed with both administrator and backpack coordinator roles in
+  `app_private.user_roles`.
 - `alice@example.test` and `bob@example.test`: separate pending candidates sharing
   a synthetic property ID, ready for household review.
 - `charlie@example.test`: another pending household candidate.
@@ -115,3 +116,12 @@ conditional rules as adopted, reducing the original six confirmations to the thr
 actual historical/email rollout decisions. Qualification remains unavailable until
 those decisions and operational approval are complete; this migration does not
 activate sending.
+
+The 25 November migration adds removed-project access checks. Apply it with
+`npm run supabase:start` before testing the updated application. Only explicit
+`account_exclusions.excluded=true` blocks participation; test-account status alone
+does not block the local coordinator. A removed sample participant should see
+`/auth/removed` with **bcycasecretary@gmail.com**; profile/survey writes and direct
+profile data-API access must be denied. Restore with an audited coordinator
+`set_account_exclusion` action using `excluded:false` and a new reference. This is
+separate from approving a backpack award or enabling email.

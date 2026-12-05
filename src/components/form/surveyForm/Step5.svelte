@@ -5,13 +5,19 @@
 		yesNoMaybeOptions,
 		fireFightingResources
 	} from '$lib/profileOptions';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	export let surveyData;
 
 	let have_stortzChecked = surveyData.have_stortz === 'Y';
 </script>
 
-<h3 class="text-base sm:text-lg">Are there any static water supplies on the property?</h3>
+<CoreQuestionsNote />
+
+<h3 class="text-base sm:text-lg font-bold">
+	Are there any static water supplies on the property?<CoreQuestionBadge />
+</h3>
 <div class="p-2 flex justify-start rounded-lg bg-orange-300">
 	<ul class="list-none w-full pl-0 my-0">
 		{#each staticWaterOptions as { value, lable }}

@@ -1,7 +1,9 @@
 # Backpack coordinator operations
 
-Implemented locally on 16 November 2026. No hosted migrations, coordinator grants,
-production baselines, awards or emails have been performed by this change.
+Implemented locally on 16 November 2026. Hosted migrations were applied on
+25 November 2026; coordinator grants, production baselines, awards and emails
+remain unperformed. Qualification and sending remain disabled. See the
+[hosted rollout record](../docs/hosted-backpack-rollout-2026-11-25.md).
 
 This phase replaces direct private-table editing for household review, special
 cases, backpack records and baseline approval. The interface is at
@@ -14,27 +16,34 @@ For an isolated CLI-managed Docker test instance, see
 [local Supabase testing](../docs/local-supabase.md). It applies these migrations
 locally, creates synthetic accounts and configures the local coordinator page.
 
-The migration `20261116000000_backpack_coordinator.sql` adds a private coordinator
-allowlist, audit history, baseline-run records and a single public RPC,
-`backpack_admin(text,jsonb)`. Only authenticated, confirmed users explicitly listed
-as active coordinators can use it. Editable Auth user metadata and browser-supplied
-roles/reviewer IDs are not authorization sources. Coordinator permissions do not
-waive a participant's questionnaire, historical-path or household requirements.
+The coordinator RPC `backpack_admin(text,jsonb)` requires both active
+`administrator` and `backpack_coordinator` roles for a confirmed, participating
+account. The dedicated private table is `app_private.user_roles`; the additive
+`20261125010000_project_roles.sql` migration replaces `backpack.coordinators`.
+Editable Auth metadata and browser-supplied roles/reviewer IDs are never trusted.
+Coordinator permissions do not waive questionnaire, historical-path or household
+requirements. See [application roles](../docs/project-roles.md) for the full model.
 
-A database owner must bootstrap approved coordinators in the target environment.
-For example, after replacing the email placeholder with an approved confirmed user:
+A database owner must bootstrap approved roles in the target environment. To appoint
+an approved administrator who will also coordinate backpacks:
 
 ```sql
-insert into backpack.coordinators(user_id, note)
-select id, 'Approved backpack programme coordinator'
-from auth.users
-where email = '<confirmed coordinator email>' and email_confirmed_at is not null;
+insert into app_private.user_roles(user_id, role, note)
+select u.id, r.role, 'Approved administrator and backpack coordinator'
+from auth.users u
+cross join (values ('administrator'), ('backpack_coordinator')) as r(role)
+where u.email = '<confirmed coordinator email>' and u.email_confirmed_at is not null
+on conflict (user_id, role) do update set active=true, note=excluded.note;
 ```
 
-Revoke access by setting that user's `active` to false. No API action can promote
-users, edit this registry, enable qualification/email or obtain worker permissions.
-The service role is not granted the coordinator RPC; the worker retains its own
-separate service-role RPCs. Database-owner SQL access remains privileged.
+Grant just `administrator` for an administrator who should not coordinate backpacks.
+Revoke an individual role by setting its row's `active=false`; revoking administrator
+also removes effective coordinator permission. Only a database owner can change
+roles. The application and worker cannot grant roles or enable qualification/email
+through role management. Existing coordinator rows are copied, including inactive
+appointments and their provenance, but never automatically promoted to administrators.
+Existing metadata-based administrator appointments must be reviewed and granted
+explicitly; they are not imported.
 
 After the reviewed migrations are applied to staging, enable the HTTP bridge with
 `BACKPACK_ADMIN_ENABLED=true`. It defaults to false in `.env.example`. This switch
@@ -44,8 +53,34 @@ user's Supabase JWT.
 
 ## Coordinator interface
 
+### Navigation and access
+
+The server resolves the signed-in caller's effective roles through the own-account
+`project_roles()` RPC and supplies them to the session. **Administrator** appears
+only for administrators; **Backpack programme**, labelled **Coordinators only**,
+appears only for accounts with both roles. Desktop and mobile share the same
+links. The administration landing page and sidebar apply the same visibility rule.
+Participants find their own backpack status within **Profile** at
+`/profile#backpack-status`. The six coordinator work areas are tabs within
+`/admin/backpacks`, not separate routes.
+
+Server guards also protect direct requests: `/admin` and its reports require the
+administrator role; `/admin/backpacks` and `/api/backpack/admin` require both roles.
+Unauthenticated page requests redirect to sign-in; missing roles return 403 and
+failed role checks return 503 for privileged routes. Ordinary participant pages
+remain available if the role lookup fails, with privileged links hidden. The
+coordinator SQL RPC independently checks the same live roles. The tools still
+require `BACKPACK_ADMIN_ENABLED=true`; role appointments do not enable sending.
+Role revocation takes effect on the next server request, even for an existing
+session. An already displayed navbar updates on navigation or reload.
+
+`/api/backpack/admin` and `/api/backpack/status` are application endpoints, not
+pages to navigate to. `/api/backpack/dispatch` is reserved for the authenticated
+worker. `/auth/removed` is reached automatically when a removed participant tries
+to sign in or use a protected page.
+
 Apply `20261116010000_backpack_coordinator_ui.sql` after the coordinator migration.
-The page and its API share `BACKPACK_ADMIN_ENABLED`; the database allowlist remains
+The page and its API share `BACKPACK_ADMIN_ENABLED`; both database roles remain
 mandatory even for users who can access other admin pages. Participant data is
 loaded using the signed-in JWT and responses are private and uncached. Disabled,
 unauthenticated or unauthorized users receive no participant snapshot. Revoked
@@ -350,19 +385,57 @@ not the current policy-adoption state. Both seed and adoption migration are chec
 by the catalogue generator.
 
 **Operational approval, qualification activation and sending remain disabled.**
-The remaining three confirmation entries are rollout work:
+On 25 November 2026 the user confirmed the spreadsheet interpretation and corrected
+its malformed date. On 5 December 2026 the committee confirmed that the six unmarked
+rows received neither an Emergency Starter Kit nor a backpack
+(`20261205010000_resolve_unmarked_rows.sql`). The one remaining confirmation entry is:
 
-- Award type for the 19 post-cutoff marked rows.
-- The malformed source date.
 - Final email wording, verified sender, reply-to and coordinator BCC.
 
-These continue to gate qualification/readiness until resolved. Adopting the supplied
-question rules does not import historical records or approve a baseline.
+### Email settings (set at activation, not in migrations)
 
-The private source spreadsheet contains 70 rows: 49 marked awards (29 pre-cutoff,
-19 post-cutoff and one invalid date), 15 deletion requests and six unknowns.
-These are evidence for review, not instructions to delete accounts or inferred
-award types. Prepare the ignored local report with:
+Draft wording from the committee is in `20261205020000_committee_email_wording.sql`
+and stays a draft until the committee approves it. The contact values are columns
+on `backpack.policies`, set by a database administrator so they never enter this
+public repository:
+
+| Column              | Proposed value                                                          |
+| ------------------- | ----------------------------------------------------------------------- |
+| `sender`            | `The SOC team <team@strengthenourcommunity.au>`                         |
+| `reply_to`          | The committee's SOC Gmail address                                       |
+| `coordinator_email` | The committee's SOC Gmail address (receives the BCC copies)             |
+| `profile_url`       | HTTPS sign-in/profile URL of the deployed site                          |
+| `contact_line`      | Optional one-line phone contact appended to the incomplete-survey email |
+
+Resend cannot send from a Gmail address; only a verified domain can be the sender.
+Confirmed 5 December 2026: Supabase Auth's custom SMTP uses `smtp.resend.com` with
+sender `team@strengthenourcommunity.au`, so the domain is already verified in that
+Resend account and survey emails use the same sender. A send-only `RESEND_API_KEY`
+from that account is set in Vercel (sensitive, Production only). Remove the
+remaining confirmation entry only after the committee approves the wording and a
+controlled test send succeeds.
+
+The source’s Has Kit marker means an Emergency Starter Kit before the cutoff and
+a backpack on or after it. Source row 39’s `26/1123` is confirmed as **26/11/2023**.
+Removal requests mean **removed from the project**, with the account, answers and
+history preserved. These decisions are recorded in
+`config/committee-reconciliation-rules.json` and the additive
+`20261125000000_committee_clarifications_and_removal.sql` migration. Earlier migration
+seeds are unchanged. That migration removed the two resolved confirmation entries
+and added the unmarked rows as a gate, which the 5 December migration then resolved.
+
+These continue to gate qualification/readiness until resolved. Clarifying the
+spreadsheet does not apply its records, approve a baseline or enable sending.
+
+The private spreadsheet contains 70 rows: **30 starter-kit candidates, 19 backpack
+candidates, 15 removal requests and six unmarked rows (no previous award)**. The correction
+is applied to the derived report, leaving the original CSV and checksum unchanged.
+The report’s confirmed interpretation is bound to that checksum and source row;
+it is not applied to an unrelated spreadsheet. Source values and correction notes
+are retained for audit. All records still require account/household matching and
+an explicit reviewed action. Unmarked rows are labelled “no previous award”: there
+is nothing to record for them, and their eligibility is assessed on the core
+questions like anyone else's. Prepare the ignored local report with:
 
 ```bash
 npm run committee:prepare -- 'data/committee/<source.csv>'
@@ -375,10 +448,11 @@ source details and must remain ignored. Its summary contains no personal details
 The command makes no database changes; every decision starts pending.
 
 In **Committee returns**, load that report, choose a row and explicitly choose
-starter kit, backpack, or reviewed exclusion. Resolve the current account, compare
+starter kit, backpack, or removal from the project. Resolve the current account, compare
 its registration/history and confirm the identity (including possible reused email
-addresses). A date correction needs a separate explanation; the original source
-value is retained in provenance. Unknown dates stay unknown. No batch import runs.
+addresses). Confirmed spreadsheet interpretations/corrections are shown and copied into the
+record’s provenance. Any further date correction needs a separate explanation; the original source
+value remains unchanged. Unknown dates stay unknown. No batch import runs.
 Backpack records require a reviewed household; email and address alone do not merge
 households. Existing `kit_date` and `kitdate` values are shown and preserved.
 Reviewed kit evidence is separate from Auth metadata. Historical backpack dates
@@ -386,8 +460,9 @@ use `source_awarded_on`; no award/delivery timestamp is invented from a calendar
 
 A SHA-256 source hash and row number identify each reviewed decision. Repeating
 that decision is idempotent; reusing the same reference for another person, award
-type or date is rejected. An exclusion preserves Auth/profile/history and can be
-reviewed/restored through coordinator operations. It suppresses safe pending jobs;
+type or date is rejected. A removal preserves Auth/profile/history and can be
+reviewed/restored with `set_account_exclusion` (`excluded:false`, a new reference and
+a review note). It suppresses safe pending jobs;
 uncertain delivery still requires manual reconciliation. No deletion is implemented.
 
 After historical reconciliation, review remaining rollout inputs and sender settings, record
@@ -422,3 +497,32 @@ preserves server-side claims/idempotency. GitHub schedules may run late; monitor
 workflow failures and the Emails view. The existing Vercel keepalive is unchanged.
 No repository variables, secrets, hosted migrations or schedule activation are
 performed by this implementation.
+
+## Removed-project sign-in behaviour
+
+`config/project-access.json` maintains the administrator address, currently
+**bcycasecretary@gmail.com**. This is a public contact address, separate from the
+email sender/reply-to/BCC settings, and is not a sending credential.
+
+A verified sign-in for a removed account redirects to `/auth/removed` without
+establishing an application session. The notice states that participation was
+removed, that saved information was retained, and links to the administrator.
+Invalid credentials retain the ordinary sign-in failure; no public email lookup
+reveals whether an account is removed. The notice uses a normal page/title and
+keyboard-accessible contact/return links.
+
+Existing sessions are checked server-side before profile, survey, coordinator and
+application API access. Removed participants get the notice or a 403 JSON response;
+logout stays available. Checks are independent of the backpack status/email flags.
+A missing/failing access check returns a generic 503 before protected handlers run.
+The own-only `project_is_removed()` RPC reads the explicit removal flag, not test
+or confirmation status, and accepts no account parameter. A restrictive profile
+RLS policy also denies direct data-API reads/writes from an old removed token while
+preserving existing ownership policies for active participants. Auth accounts,
+profiles and histories are not deleted or permanently banned. Reviewed restoration
+clears the removal flag and permits access again.
+
+**Apply the new migration before deploying this access-checking app version.**
+Without that RPC, protected requests fail closed until migrations are present.
+The unresolved six rows remain pending source evidence, not automatic removals or
+award decisions. Sending and baseline approval require their later resolution.

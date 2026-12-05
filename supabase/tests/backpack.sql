@@ -84,6 +84,9 @@ select pg_temp.assert((select count(*)=0 from backpack.processing_errors),'no hi
 create temporary table claimed as select public.backpack_claim_email() as job;
 select pg_temp.assert((select job->'payload'->'bcc'='["coordinator@example.test"]' from claimed),'coordinator BCC');
 select pg_temp.assert((select job->'payload'->'to'='["kit@example.test"]' from claimed),'contact address');
+select pg_temp.assert((select job->'payload'->>'subject'='Thank you for completing the core questions'
+ and job->'payload'->>'text' like 'Congratulations, and thank you%battery spray pack.%https://example.test/profile%The SOC team'
+ and job->'payload'->>'text' not like '%If you have any questions%' from claimed),'committee congratulations wording with sign-in link; no contact line');
 select pg_temp.assert(public.backpack_finish_email((select (job->>'id')::uuid from claimed),(select (job->>'claim_token')::uuid from claimed),'accepted','provider-test'),'acknowledge provider acceptance');
 select pg_temp.assert(not public.backpack_finish_email((select (job->>'id')::uuid from claimed),(select (job->>'claim_token')::uuid from claimed),'accepted','provider-test'),'lease cannot finish twice');
 select public.backpack_claim_email();

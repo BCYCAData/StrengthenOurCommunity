@@ -82,14 +82,34 @@
 		"Q36",
 		"Q36a"
 	],
-	"pending_confirmations": [
-		"Award type for post-cutoff Has Kit spreadsheet rows.",
-		"Malformed spreadsheet date 26/1123.",
-		"Final sender/reply-to/BCC addresses and email wording."
-	],
+	"pending_confirmations": ["Final sender/reply-to/BCC addresses and email wording."],
 	"adopted_requirements": [
 		"Midnight Australia/Sydney cutoff; registrations at or after cutoff are new entrants.",
 		"Q36a is required only when access is restricted.",
 		"Q5a remains optional when truck access is Other."
+	],
+	"resolved_rollout_decisions": [
+		{
+			"confirmation": "Award type for post-cutoff Has Kit spreadsheet rows.",
+			"resolution": "Has Kit entries on or after 1 October 2025 mean historical backpacks; earlier entries mean Emergency Starter Kits.",
+			"recorded_on": "2026-11-25"
+		},
+		{
+			"confirmation": "Malformed spreadsheet date 26/1123.",
+			"resolution": "Source date 26/1123 is confirmed as 26/11/2023.",
+			"recorded_on": "2026-11-25"
+		},
+		{
+			"confirmation": "Significance of the six unmarked spreadsheet rows.",
+			"resolution": "The six unmarked rows received neither an Emergency Starter Kit nor a backpack. They are not historical awards; current eligibility is assessed on the core questions like any other participant.",
+			"recorded_on": "2026-12-05"
+		}
+	],
+	"unresolved_data_reviews": [],
+	"added_data_reviews": [
+		{
+			"review": "Significance of the six unmarked spreadsheet rows.",
+			"added_on": "2026-11-25"
+		}
 	]
 }

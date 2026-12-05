@@ -6,11 +6,17 @@
 		yesNoMaybeOptions
 	} from '$lib/profileOptions';
 	import TextAreaInput from '../inputs/TextAreaInput.svelte';
+	import CoreQuestionBadge from '$components/form/CoreQuestionBadge.svelte';
+	import CoreQuestionsNote from '$components/form/CoreQuestionsNote.svelte';
 
 	export let surveyData;
 </script>
 
-<h3 class="text-base sm:text-lg">Do you have any of the following on your property?</h3>
+<CoreQuestionsNote />
+
+<h3 class="text-base sm:text-lg font-bold">
+	Do you have any of the following on your property?<CoreQuestionBadge />
+</h3>
 <div class="p-2 flex justify-start rounded-lg bg-orange-300">
 	<ul class="list-none w-full pl-0  my-0">
 		{#each siteHazardsOptions as { value, lable }}
