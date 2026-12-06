@@ -118,6 +118,7 @@
 		padding: 1rem;
 		border: 1px solid #ba9a70;
 		background: #fff8ed;
+		color: #431407;
 		border-radius: 0.5rem;
 		line-height: 1.5;
 	}
@@ -137,8 +138,13 @@
 		padding-inline-start: 1.1rem;
 		list-style: disc;
 	}
+	/* The global link colour (--tertiary-color) is near-white; this panel is cream. */
 	a {
+		color: #9a3412;
 		text-decoration: underline;
+	}
+	a:hover {
+		color: #7c2d12;
 	}
 	button {
 		padding: 0.6rem;

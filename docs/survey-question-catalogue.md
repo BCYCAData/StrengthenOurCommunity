@@ -68,6 +68,6 @@ source date, the 5 December decision resolves the six unmarked rows, and the
 remain; operational approval is a separate step from the adopted question rules.
 
 The survey and profile pages mark each required (core) question with a visible
-“Core question” label (`src/components/form/CoreQuestionBadge.svelte`). The
+asterisk (`src/components/form/CoreQuestionBadge.svelte`), announced to screen readers as “core question”. The
 questions stay optional. Keep the marked questions in sync with
 `required_question_ids` when the policy changes.
