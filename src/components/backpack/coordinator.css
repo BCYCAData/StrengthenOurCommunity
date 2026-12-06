@@ -12,6 +12,14 @@
 .backpack-console * {
 	box-sizing: border-box;
 }
+/* The global link colour (--tertiary-color) is near-white; this console is off-white. */
+.backpack-console a {
+	color: #9a3412;
+	text-decoration: underline;
+}
+.backpack-console a:hover {
+	color: #7c2d12;
+}
 .backpack-console h1 {
 	font-size: clamp(1.6rem, 3vw, 2.2rem);
 	line-height: 1.2;

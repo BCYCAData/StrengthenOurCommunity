@@ -45,6 +45,8 @@
 	a {
 		display: inline-block;
 		padding-block: 0.6rem;
+		/* The global link colour is near-white; this page sits on orange. */
+		color: #7c2d12;
 		text-decoration: underline;
 		font-weight: 600;
 	}
