@@ -241,9 +241,10 @@ checks. Deploy migrations before the new app version. The administrator contact
 is configured separately in `config/project-access.json`; removal and reviewed
 restoration preserve the account/history. On 5 December 2026 the committee
 confirmed the six unmarked rows had no previous award
-(`20261205010000_resolve_unmarked_rows.sql`). Email setup (approved wording,
-verified sender, reply-to and BCC) is the remaining rollout gate; no real
-reconciliation records or sends are applied automatically.
+(`20261205010000_resolve_unmarked_rows.sql`), and on 6 December approved the
+email wording and contacts (`20261206000000_approve_email_settings.sql`). No
+confirmation gates remain; no real reconciliation records or sends are applied
+automatically.
 
 ## Dedicated application roles
 

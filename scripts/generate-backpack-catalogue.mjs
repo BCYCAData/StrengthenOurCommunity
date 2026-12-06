@@ -154,7 +154,8 @@ from backpack.policies p where p.id=r.policy_id and p.catalogue_version=${litera
 // immutable, so a later decision never rewrites an earlier batch's block.
 const decisionMigrations = {
 	'2026-11-25': 'supabase/migrations/20261125000000_committee_clarifications_and_removal.sql',
-	'2026-12-05': 'supabase/migrations/20261205010000_resolve_unmarked_rows.sql'
+	'2026-12-05': 'supabase/migrations/20261205010000_resolve_unmarked_rows.sql',
+	'2026-12-06': 'supabase/migrations/20261206000000_approve_email_settings.sql'
 };
 const firstDecisionBatch = '2026-11-25';
 const writeBlock = (path, marker, block) => {

@@ -63,9 +63,9 @@ It preserves historical migration seeds and the policy’s activation/approval f
 The frozen v2 catalogue’s original `status` label describes its creation-time draft;
 current adoption is recorded in `config/backpack-committee-policy.json` and private
 `backpack.policy_review_requests.adopted_requirements`. The 25 November clarification resolves award classification and the malformed
-source date, and the 5 December decision resolves the six unmarked rows. The
-remaining gate is email settings, which must be resolved before operational
-approval; it is separate from the adopted question rules.
+source date, the 5 December decision resolves the six unmarked rows, and the
+6 December approval settles the email wording and contacts. No confirmation gates
+remain; operational approval is a separate step from the adopted question rules.
 
 The survey and profile pages mark each required (core) question with a visible
 “Core question” label (`src/components/form/CoreQuestionBadge.svelte`). The

@@ -52,16 +52,22 @@ test('committee mapping has an exact required/excluded partition and preserves h
 	);
 	assert.deepEqual(policy.adopted_requirements, initialPolicy.pending_confirmations.slice(0, 3));
 	const unmarked = 'Significance of the six unmarked spreadsheet rows.';
+	const email = 'Final sender/reply-to/BCC addresses and email wording.';
 	assert.deepEqual(
 		policy.resolved_rollout_decisions.map((item) => item.confirmation),
-		initialPolicy.pending_confirmations.slice(3, 5).concat(unmarked)
+		initialPolicy.pending_confirmations.slice(3, 5).concat(unmarked, email)
+	);
+	assert.deepEqual(
+		policy.resolved_rollout_decisions.map((item) => item.recorded_on),
+		['2026-11-25', '2026-11-25', '2026-12-05', '2026-12-06']
 	);
 	assert.deepEqual(policy.added_data_reviews, [{ review: unmarked, added_on: '2026-11-25' }]);
 	assert.deepEqual(policy.unresolved_data_reviews, []);
-	assert.deepEqual(policy.pending_confirmations, initialPolicy.pending_confirmations.slice(5));
-	assert.deepEqual(policy.pending_confirmations, [
-		'Final sender/reply-to/BCC addresses and email wording.'
-	]);
+	assert.deepEqual(policy.pending_confirmations, [], 'every committee decision is recorded');
+	assert(
+		!JSON.stringify(policy).match(/04\d{2} ?\d{3} ?\d{3}/),
+		'phone numbers are set at activation, never in this public repository'
+	);
 	assert(policy.required_question_ids.includes('Q36a'));
 	assert(policy.excluded_question_ids.includes('Q5a'));
 });

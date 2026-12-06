@@ -12,9 +12,19 @@
 	import 'uno.css';
 	import '../../node_modules/leaflet/dist/leaflet.css';
 	import '../../node_modules/maplibre-gl/dist/maplibre-gl.css';
+
+	// Set only on the staging preview (branch-scoped Vercel variable); never in production.
+	const testSite = import.meta.env.VITE_TEST_SITE === 'true';
 </script>
 
 <SupaAuthHelper {supabaseClient} {session}>
+	{#if testSite}
+		<p class="test-site-banner">
+			<strong>TEST SITE</strong>
+			 for committee testing. Accounts, answers and emails here are not real and are not part of the
+			live Strengthen Our Community site.
+		</p>
+	{/if}
 	<div class="grid w-11/12 mx-auto min-h-screen" id="wrapper">
 		<header class="col-span-8 row-span-1">
 			<Navbar />
@@ -76,5 +86,13 @@
 	}
 	#footer-text {
 		word-spacing: 30px;
+	}
+	.test-site-banner {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		background: #1e3a8a;
+		color: #fff;
+		text-align: center;
+		font-size: 0.95rem;
 	}
 </style>

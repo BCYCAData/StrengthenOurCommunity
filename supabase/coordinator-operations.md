@@ -136,15 +136,15 @@ Send same-origin JSON POST requests to `/api/backpack/admin`, while signed in:
 
 ```js
 async function backpack(action, args = {}) {
-	const response = await fetch('/api/backpack/admin', {
-		method: 'POST',
-		credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ action, arguments: args })
-	});
-	const body = await response.json();
-	if (!response.ok) throw new Error(body.error);
-	return body.result;
+ const response = await fetch('/api/backpack/admin', {
+  method: 'POST',
+  credentials: 'same-origin',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ action, arguments: args })
+ });
+ const body = await response.json();
+ if (!response.ok) throw new Error(body.error);
+ return body.result;
 }
 
 const snapshot = await backpack('snapshot', { limit: 50, offset: 0 });
@@ -388,18 +388,20 @@ by the catalogue generator.
 On 25 November 2026 the user confirmed the spreadsheet interpretation and corrected
 its malformed date. On 5 December 2026 the committee confirmed that the six unmarked
 rows received neither an Emergency Starter Kit nor a backpack
-(`20261205010000_resolve_unmarked_rows.sql`). The one remaining confirmation entry is:
-
-- Final email wording, verified sender, reply-to and coordinator BCC.
+(`20261205010000_resolve_unmarked_rows.sql`). On 6 December 2026 the committee
+approved the email wording and agreed to Helen's and Christine's phone numbers in the
+incomplete-survey email (`20261206000000_approve_email_settings.sql`). No
+confirmation entries remain. Approval, baseline review, qualification and sending
+are still separate operational steps.
 
 ### Email settings (set at activation, not in migrations)
 
-Draft wording from the committee is in `20261205020000_committee_email_wording.sql`
-and stays a draft until the committee approves it. The contact values are columns
-on `backpack.policies`, set by a database administrator so they never enter this
-public repository:
+The approved wording is in `20261205020000_committee_email_wording.sql`. The contact
+values are columns on `backpack.policies`, set by a database administrator before
+the first assessment (an assessed policy is immutable except for its switches), so
+they never enter this public repository:
 
-| Column              | Proposed value                                                          |
+| Column              | Value                                                                   |
 | ------------------- | ----------------------------------------------------------------------- |
 | `sender`            | `The SOC team <team@strengthenourcommunity.au>`                         |
 | `reply_to`          | The committee's SOC Gmail address                                       |
@@ -411,9 +413,8 @@ Resend cannot send from a Gmail address; only a verified domain can be the sende
 Confirmed 5 December 2026: Supabase Auth's custom SMTP uses `smtp.resend.com` with
 sender `team@strengthenourcommunity.au`, so the domain is already verified in that
 Resend account and survey emails use the same sender. A send-only `RESEND_API_KEY`
-from that account is set in Vercel (sensitive, Production only). Remove the
-remaining confirmation entry only after the committee approves the wording and a
-controlled test send succeeds.
+from that account is set in Vercel (sensitive, Production only). Before enabling
+email in production, confirm a controlled test send on the staging environment.
 
 The source’s Has Kit marker means an Emergency Starter Kit before the cutoff and
 a backpack on or after it. Source row 39’s `26/1123` is confirmed as **26/11/2023**.
@@ -501,7 +502,8 @@ performed by this implementation.
 ## Removed-project sign-in behaviour
 
 `config/project-access.json` maintains the administrator address, currently
-**bcycasecretary@gmail.com**. This is a public contact address, separate from the
+**Yes
+m>**. This is a public contact address, separate from the
 email sender/reply-to/BCC settings, and is not a sending credential.
 
 A verified sign-in for a removed account redirects to `/auth/removed` without

@@ -10,8 +10,8 @@ end $$;
 select pg_temp.assert((select count(*)=2 from backpack.catalogues),'original catalogue retained');
 select pg_temp.assert((select approved_at is null and not enabled and not email_enabled from backpack.policies where id=2),'committee policy is unapproved and disabled');
 select pg_temp.assert((select cutoff_at='2025-09-30T14:00:00Z' from backpack.policies where id=2),'Sydney midnight cutoff adopted');
-select pg_temp.assert((select jsonb_array_length(adopted_requirements)=3 and jsonb_array_length(resolved_rollout_decisions)=3 and pending_confirmations='["Final sender/reply-to/BCC addresses and email wording."]'::jsonb from backpack.policy_review_requests where policy_id=2),'upgrades resolve the three spreadsheet decisions and retain only the email setup gate');
-select pg_temp.assert((select resolved_rollout_decisions->2->>'recorded_on'='2026-12-05' from backpack.policy_review_requests where policy_id=2),'unmarked-row decision appended after the 25 November decisions');
+select pg_temp.assert((select jsonb_array_length(adopted_requirements)=3 and jsonb_array_length(resolved_rollout_decisions)=4 and pending_confirmations='[]'::jsonb from backpack.policy_review_requests where policy_id=2),'upgrades record every committee decision and leave no confirmation gate');
+select pg_temp.assert((select resolved_rollout_decisions->2->>'recorded_on'='2026-12-05' and resolved_rollout_decisions->3->>'recorded_on'='2026-12-06' from backpack.policy_review_requests where policy_id=2),'later decisions appended in order after the 25 November decisions');
 select pg_temp.assert(not exists(
  select 1 from backpack.policy_review_requests r,
  jsonb_array_elements(r.adopted_requirements) a(value),jsonb_array_elements(r.pending_confirmations) p(value)
@@ -45,6 +45,8 @@ insert into public.profile select (jsonb_populate_record(null::public.profile,pg
 update public.profile set other_essential_assets='Earlier asset description',community_workshop_choices=array[1],information_sheet_choices=array[2],community_meeting_choices=array[3] where id='00000000-0000-0000-0000-000000000001';
 select pg_temp.assert((select other_essential_assets='Earlier asset description' and has_other_critical_assets=false from public.profile where id='00000000-0000-0000-0000-000000000001'),'new boolean preserves legacy text');
 update backpack.policies set approved_at=now(),enabled=true,sender='TEST <sender@committee.test>',reply_to='reply@committee.test',coordinator_email='coordinator@committee.test',profile_url='https://committee.test/profile' where id=2;
+-- A synthetic outstanding decision must still block readiness.
+update backpack.policy_review_requests set pending_confirmations='["Synthetic outstanding decision"]' where policy_id=2;
 select pg_temp.assert(not (backpack.baseline_readiness(2)->>'configured')::boolean,'pending decisions remain a gate even if approval is set');
 update backpack.policy_review_requests set pending_confirmations='[]' where policy_id=2;
 select pg_temp.assert((backpack.baseline_readiness(2)->>'configured')::boolean,'clearing actual rollout decisions needs no further cutoff or conditional approval');

@@ -82,7 +82,7 @@
 		"Q36",
 		"Q36a"
 	],
-	"pending_confirmations": ["Final sender/reply-to/BCC addresses and email wording."],
+	"pending_confirmations": [],
 	"adopted_requirements": [
 		"Midnight Australia/Sydney cutoff; registrations at or after cutoff are new entrants.",
 		"Q36a is required only when access is restricted.",
@@ -103,6 +103,11 @@
 			"confirmation": "Significance of the six unmarked spreadsheet rows.",
 			"resolution": "The six unmarked rows received neither an Emergency Starter Kit nor a backpack. They are not historical awards; current eligibility is assessed on the core questions like any other participant.",
 			"recorded_on": "2026-12-05"
+		},
+		{
+			"confirmation": "Final sender/reply-to/BCC addresses and email wording.",
+			"resolution": "Committee approved the email wording in 20261205020000_committee_email_wording.sql and agreed to the coordinators' phone contacts in the incomplete-survey email. Sender team@strengthenourcommunity.au (Resend, already verified for Supabase Auth); reply-to and BCC the committee's SOC Gmail address. Contact values are set on the policy at activation.",
+			"recorded_on": "2026-12-06"
 		}
 	],
 	"unresolved_data_reviews": [],
