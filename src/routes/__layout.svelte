@@ -3,7 +3,7 @@
 </script>
 
 <script>
-	import { page, session } from '$app/stores';
+	import { page, session, navigating } from '$app/stores';
 	import { supabaseClient } from '$lib/dbClient';
 	import { SupaAuthHelper } from '@supabase/auth-helpers-svelte';
 	import Navbar from '$components/header/navbar/Navbar.svelte';
@@ -18,11 +18,15 @@
 </script>
 
 <SupaAuthHelper {supabaseClient} {session}>
+	<!-- Only set once a navigation goes ahead, so a cancelled (unsaved-changes) click shows nothing. -->
+	{#if $navigating}
+		<div class="nav-progress" role="progressbar" aria-label="Loading page" />
+	{/if}
 	{#if testSite}
 		<p class="test-site-banner">
 			<strong>TEST SITE</strong>
-			 for committee testing. Accounts, answers and emails here are not real and are not part of the
-			live Strengthen Our Community site.
+			for committee testing. Accounts, answers and emails here are not real and are not part of the live
+			Strengthen Our Community site.
 		</p>
 	{/if}
 	<div class="grid w-11/12 mx-auto min-h-screen" id="wrapper">
@@ -86,6 +90,46 @@
 	}
 	#footer-text {
 		word-spacing: 30px;
+	}
+	/* Appears after a short delay so fast (warm) page changes don't flash it. */
+	.nav-progress {
+		position: fixed;
+		inset-block-start: 0;
+		inset-inline: 0;
+		z-index: 1000;
+		height: 4px;
+		overflow: hidden;
+		background: #fed7aa;
+		opacity: 0;
+		animation: nav-progress-show 0s linear 150ms forwards;
+	}
+	.nav-progress::after {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		inline-size: 40%;
+		background: #c2410c;
+		animation: nav-progress-slide 1.2s ease-in-out infinite;
+	}
+	@keyframes nav-progress-show {
+		to {
+			opacity: 1;
+		}
+	}
+	@keyframes nav-progress-slide {
+		from {
+			transform: translateX(-100%);
+		}
+		to {
+			transform: translateX(250%);
+		}
+	}
+	/* Reduced motion: a solid bar instead of a sliding one; the show delay stays. */
+	@media (prefers-reduced-motion: reduce) {
+		.nav-progress::after {
+			animation: none;
+			inline-size: 100%;
+		}
 	}
 	.test-site-banner {
 		margin: 0;

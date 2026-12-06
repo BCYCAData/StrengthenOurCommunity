@@ -3,6 +3,24 @@
 	import { page } from '$app/stores';
 	import Icon from '@iconify/svelte';
 	import Breadcrumbs from '$components/Breadcrumbs.svelte';
+	import { onMount } from 'svelte';
+
+	// Keep the serverless function warm while someone fills in a profile form, so
+	// their next click isn't a cold start. Only pings while the tab is visible, and
+	// immediately when they come back to it. Never touches navigation.
+	const KEEP_WARM_MS = 4 * 60 * 1000;
+	onMount(() => {
+		const ping = () => {
+			if (document.visibilityState === 'visible')
+				fetch('/api/ping', { cache: 'no-store', credentials: 'omit' }).catch(() => {});
+		};
+		const timer = setInterval(ping, KEEP_WARM_MS);
+		document.addEventListener('visibilitychange', ping);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', ping);
+		};
+	});
 
 	let pathLables = {
 		profile: ['Profile', 'carbon:home'],
